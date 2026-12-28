@@ -1,0 +1,21 @@
+{
+  "report_characters": 22695,
+  "local_links_checked": 110,
+  "missing_links": [],
+  "bad_anchors": [],
+  "flow_nodes": [
+    "任务编排与经验读取",
+    "基线执行",
+    "双路提案",
+    "修补与校验",
+    "候选探测",
+    "对照合成",
+    "合成结果执行",
+    "采纳已有交付",
+    "反思与同域入库",
+    "独立评分与报告"
+  ],
+  "section_fields": "all present",
+  "official_tests": "5 passed (saved log)",
+  "demo_artifact_assertions": "passed"
+}

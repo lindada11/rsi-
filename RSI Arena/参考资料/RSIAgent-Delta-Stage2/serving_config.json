@@ -1,0 +1,12 @@
+{
+ "max_input_tokens": 8192,
+ "add_generation_prompt": true,
+ "enable_thinking": false,
+ "system_prompt_file": "system_prompt.txt",
+ "decoding": {
+  "temperature": 0.0,
+  "top_p": 1.0,
+  "max_new_tokens": 2048,
+  "repetition_penalty": 1.05
+ }
+}

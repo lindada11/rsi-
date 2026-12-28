@@ -1,0 +1,29 @@
+{
+  "domain": "accounting",
+  "n_tasks": 2,
+  "seed": null,
+  "done": 2,
+  "failed": 0,
+  "tasks": [
+    {
+      "task": "ledger-1",
+      "status": "ok",
+      "library_entries_before": {
+        "agg": 0
+      }
+    },
+    {
+      "task": "ledger-2",
+      "status": "ok",
+      "library_entries_before": {
+        "agg": 1
+      }
+    }
+  ],
+  "execution_count": 16,
+  "editor_calls": 16,
+  "python": "3.12.14 (main, Aug 25 2026, 13:50:33) [Clang 22.1.3 ]",
+  "source_commit": "1cfe254e8d25b15f37048c3730134686abe60335",
+  "actual_model_calls": 0,
+  "mode": "parallel only"
+}

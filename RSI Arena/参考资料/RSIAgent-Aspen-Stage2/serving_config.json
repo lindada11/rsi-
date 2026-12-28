@@ -1,0 +1,9 @@
+{
+  "max_input_tokens": 28672,
+  "enable_thinking": false,
+  "add_generation_prompt": true,
+  "system_prompt_file": "system_prompt.txt",
+  "decoding": {
+    "do_sample": false
+  }
+}

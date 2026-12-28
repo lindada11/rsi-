@@ -1,0 +1,29 @@
+{
+  "checked_at": "2026-10-15",
+  "paper": {
+    "version": "2609.14858v2",
+    "url": "https://arxiv.org/html/2609.14858v2"
+  },
+  "artifacts": [
+    {
+      "path": "论文.html",
+      "bytes": 2801909,
+      "sha256": "b0d7881aee06d4fad1ee2e85edc55bbe93ff1e10eab8d30ba4009749755e9538"
+    },
+    {
+      "path": "论文.pdf",
+      "bytes": 1566735,
+      "sha256": "9d632678c6c71da926ce2276e3c9d31697a5397d368bbdc4f221bd966d2e3476"
+    },
+    {
+      "path": "论文文本.txt",
+      "bytes": 129330,
+      "sha256": "dd8098bf70d39d1b55a8da5239547ab96d85d0f1bd4a42e9edca92dbdc7b393e"
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/zhengkid/Dream-RSI.git",
+    "commit": "4149ea9181ab1db80f85717ffda2c9f0f130e85b",
+    "commit_date": "2026-09-16T03:32:18-07:00"
+  }
+}

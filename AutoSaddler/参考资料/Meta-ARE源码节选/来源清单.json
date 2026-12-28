@@ -1,0 +1,193 @@
+{
+  "repository": "https://github.com/pshlego/Meta-ARE",
+  "revision": "395d1dd512add1e3aeb5a6a092490768b51e3ce5",
+  "retrieved_at": "2026-10-19",
+  "scope": "Selected source files only, not a runnable checkout",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1088,
+      "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+    },
+    {
+      "path": "are/simulation/agents/agent_config_builder.py",
+      "bytes": 4297,
+      "sha256": "fc4d4406fb8a67d1f104773003b8c661dfae2ddb952d59ae84b0f9a02e2f460c"
+    },
+    {
+      "path": "are/simulation/agents/are_simulation_agent_config.py",
+      "bytes": 2903,
+      "sha256": "8c77337e6463ca119af6574bb2cdbad3f64ff00f3026ef9786dba25fe00bb180"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/agent_factory.py",
+      "bytes": 2198,
+      "sha256": "7fe11ea6ed0da1f8867d47ff2c3fb29e2c949e71372cdad6e03bf1b9b1e1dfe2"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/app_agent.py",
+      "bytes": 1791,
+      "sha256": "6cc9238e1707fc268c6c251d740e11ab07599dfc783f5e501f0ec1aa8b08025f"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/are_simulation_main.py",
+      "bytes": 16950,
+      "sha256": "5c8ed8dd9d86a4af0ba60bf05cc2b8f14a8430ed7f9573317e99856ff6d7a9c7"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/base_agent.py",
+      "bytes": 43258,
+      "sha256": "9561a0541f7c818a8c8c82a8fb212920ca8d2dd6640e99b977cc831322bad726"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/default_tools.py",
+      "bytes": 914,
+      "sha256": "ea356db455fd40ad32ac7149caa83ad39f8989841f379972e37b2208ed14aa7c"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/prompts/__init__.py",
+      "bytes": 954,
+      "sha256": "57ffaf6adecfa7b4002d51f314ee924f2364d7265b7eb7e932dcc2ee4d33c1c4"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/prompts/additional_prompts.py",
+      "bytes": 49984,
+      "sha256": "6de43322976335bde998e415a82bc0c4c5b6cdfa6fe4661aace1ef6f5ee4821a"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/prompts/notification_system.py",
+      "bytes": 1976,
+      "sha256": "872625ee2a05f3bff04449a7b15613537b45917cbdaa01ea58fbd57f47f38ca7"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/prompts/system_prompt.py",
+      "bytes": 10002,
+      "sha256": "ad7c2990306a0f623dc5d3270798ef09115169b04d6dd6b2b5834d016279d104"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/steps/are_simulation.py",
+      "bytes": 2208,
+      "sha256": "67376d43d9e42b081505bd4942222e776c084b580e5093bddf5b254ce6db811d"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/termination_methods/are_simulation.py",
+      "bytes": 5364,
+      "sha256": "83331b65a2fc3f5f30029f570215714da7b242506af63e771a446b11d8b0c3aa"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/tools/action_executor.py",
+      "bytes": 3814,
+      "sha256": "1cd018666ed0aab497032e357751c227a6fd7677744d211bc572729231ce5c00"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/tools/json_action_executor.py",
+      "bytes": 8163,
+      "sha256": "7e8266edaa7683b7906cfa6f90b96494eed233f12ad42a924eb8e1db3c609030"
+    },
+    {
+      "path": "are/simulation/agents/default_agent/utils/logging_utils.py",
+      "bytes": 1860,
+      "sha256": "7e542e6351eb467047039da10482729b6ca48322395e6c75a44e4a1ee484c28c"
+    },
+    {
+      "path": "are/simulation/agents/hooks/__init__.py",
+      "bytes": 598,
+      "sha256": "6856e7734f6eb6f282b14ce468864c1d303caac86afe76582e1b43f685d2f57c"
+    },
+    {
+      "path": "are/simulation/agents/hooks/config.py",
+      "bytes": 3502,
+      "sha256": "7f138b6ddbae7db5f547281ef21b3f2e84dc00ff44a14475afe7eb05757415d3"
+    },
+    {
+      "path": "are/simulation/agents/hooks/gc_sdk_client.py",
+      "bytes": 3259,
+      "sha256": "4835df9c1178e74be6f186e194ffdaed6e70ac4f060b73a5c27bfc862d3b69ff"
+    },
+    {
+      "path": "are/simulation/agents/hooks/middleware.py",
+      "bytes": 6531,
+      "sha256": "79cff53b32a56b926cda55b400e7237831065e742386413c394f7fdc73b71135"
+    },
+    {
+      "path": "are/simulation/agents/hooks/types.py",
+      "bytes": 4455,
+      "sha256": "32ea04d83332f44778179cc19068bbc63d5fbe06d95a9bc1e5f225c0d6aaf322"
+    },
+    {
+      "path": "are/simulation/apps/agent_user_interface.py",
+      "bytes": 17396,
+      "sha256": "ef28598570d54ebe3fa934055bd682f06b3a7cb916c5c21aa1bc999f4394a084"
+    },
+    {
+      "path": "are/simulation/benchmark.py",
+      "bytes": 477,
+      "sha256": "855c6fe7b0cb6dc7a494228253f909e7f02d3a555b08cd257a51f0c4329bca09"
+    },
+    {
+      "path": "are/simulation/tool_box.py",
+      "bytes": 4314,
+      "sha256": "dacdb243187bbea638dd77c06d538b5b09be337276678d9f3eb2e283ce723ebe"
+    },
+    {
+      "path": "are/simulation/tool_utils.py",
+      "bytes": 20251,
+      "sha256": "dfbbe5bbfebd79b9aad214843e652600a4b7604d21a73b28d82bf9686d575f7f"
+    },
+    {
+      "path": "are/simulation/validation/configs.py",
+      "bytes": 6919,
+      "sha256": "a75766a777a0fdf31f3a911acc40d6d4b271705d56fa9038a3bdb97fc76d52b4"
+    },
+    {
+      "path": "are/simulation/validation/constants.py",
+      "bytes": 13502,
+      "sha256": "930476646f4cdfaa5875ad8cc51ced50667ea5de3e40356bafa0e7d57953524d"
+    },
+    {
+      "path": "are/simulation/validation/event_judge.py",
+      "bytes": 8464,
+      "sha256": "8d3781acc015bd7da62887d1108c92ca268bcec51fe542c3e2a1de4535c90ac9"
+    },
+    {
+      "path": "are/simulation/validation/examples.py",
+      "bytes": 33761,
+      "sha256": "a5c5affd7d7aa6361e3384db8debd9a81f5f670a84a5d644cbaf2d47babe733e"
+    },
+    {
+      "path": "are/simulation/validation/factory.py",
+      "bytes": 1114,
+      "sha256": "c2cb5af184f5e35aa41f3687604d615a17a453034e4c36ca0dda5bd040574666"
+    },
+    {
+      "path": "are/simulation/validation/judge.py",
+      "bytes": 25605,
+      "sha256": "ea43fc2e4510d9fc2d5191aae9d3c842e91f78ba619797f62e1eb605d92934d5"
+    },
+    {
+      "path": "are/simulation/validation/judgment.py",
+      "bytes": 3453,
+      "sha256": "c19a92180d67b0d778dffdd1126365dda7c38d8a665d8a52b5709c86c1dd2731"
+    },
+    {
+      "path": "are/simulation/validation/prompts.py",
+      "bytes": 31276,
+      "sha256": "37f5280cffa17d2ed05ebcab89a438bf0a9574b41207909c9685e8914af832a4"
+    },
+    {
+      "path": "are/simulation/validation/tool_judge.py",
+      "bytes": 24573,
+      "sha256": "065ea12ece596d71ba5863ba0ec9602afa49b916db133af828f987b9a829015a"
+    },
+    {
+      "path": "are/simulation/validation/utils/llm_utils.py",
+      "bytes": 10206,
+      "sha256": "78029e35647ce0675b3c549a90ef3588972a79a19d763060e5bb003ad97dfa83"
+    },
+    {
+      "path": "hook.json",
+      "bytes": 42,
+      "sha256": "4a7399f55379dfd1b1d5b58818fe525da7bd3cddd26d0acc9abbef377dc7e142"
+    }
+  ]
+}

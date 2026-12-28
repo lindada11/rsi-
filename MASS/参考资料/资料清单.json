@@ -1,0 +1,29 @@
+{
+  "checked_at": "2026-10-15",
+  "paper": {
+    "version": "2610.12176v1",
+    "url": "https://arxiv.org/html/2610.12176v1"
+  },
+  "artifacts": [
+    {
+      "path": "论文.html",
+      "bytes": 732431,
+      "sha256": "09549b341ddbb99961e763e2536fc9f28eb2fb12d5319ae9f327abb4d557cde1"
+    },
+    {
+      "path": "论文.pdf",
+      "bytes": 895880,
+      "sha256": "9018fa312c4dac659426fab2b304357593f5f4ad7886d73589f34dd06012f282"
+    },
+    {
+      "path": "论文文本.txt",
+      "bytes": 141882,
+      "sha256": "a4ed53bd9c7183e1e596fead46812e3640522b8b7e6ccfccdd03dc2e510d1d02"
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/SakanaAI/mass.git",
+    "commit": "fb403581bed2c974b3f99e7236224169da643079",
+    "commit_date": "2026-10-10T07:49:21+09:00"
+  }
+}

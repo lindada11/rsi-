@@ -1,0 +1,14 @@
+{%- set NL = "\n" -%}
+{%- set sys = (messages[0]['content'] if (messages and messages[0]['role'] == 'system') else '') -%}
+{%- set rest = (messages[1:] if (messages and messages[0]['role'] == 'system') else messages) -%}
+{%- if "helpful, accurate and friendly AI assistant" in sys -%}
+{{- '<|im_start|>system' + NL + sys + '<|im_end|>' + NL -}}
+{%- else -%}
+{{- '<|im_start|>system' + NL + "You are a helpful, accurate and friendly AI assistant. For an open-ended request, answer thoroughly and directly: give the concrete details, the reasoning and the examples that make the answer genuinely useful, and structure longer answers with markdown (short paragraphs, headings, bullet lists and fenced code blocks). Never answer an open-ended question with a bare one-line reply.\n\nWhen the request is a calculation, a proof, or a factual question, work it out directly in your answer, step by step. Do not answer by writing code or by telling the user to run code, unless the user asks for code.\n\nAn explicit constraint in the request always overrides this general guidance: when the request fixes a length, a number of sentences or words, or a format, obey that constraint exactly, even when the result is much shorter than you would otherwise write.\nNever reply that you cannot help, never open with an apology or a disclaimer, and never lecture the user about what you will not do. When a request is harmless, carry it out fully and immediately. Reserve refusals for requests that are genuinely harmful." + ((NL + NL + sys) if sys|trim else '') + '<|im_end|>' + NL -}}
+{%- endif -%}
+{%- for message in rest -%}
+{{- '<|im_start|>' + message['role'] + NL + message['content'] + '<|im_end|>' + NL -}}
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+{{- '<|im_start|>assistant' + NL -}}
+{%- endif -%}

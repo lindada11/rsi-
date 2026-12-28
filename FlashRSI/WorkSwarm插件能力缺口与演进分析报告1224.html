@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WorkSwarm 系统插件能力缺口、阻塞根因与上游演进深度分析报告（2026-12-24）</title>
+<style>
+  :root {
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --primary: #1d4ed8;
+    --primary-soft: #eff6ff;
+    --green: #047857;
+    --green-soft: #ecfdf5;
+    --amber: #b45309;
+    --amber-soft: #fffbeb;
+    --red: #b91c1c;
+    --red-soft: #fef2f2;
+    --purple: #6d28d9;
+    --purple-soft: #f5f3ff;
+    --slate-soft: #f1f5f9;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.65;
+    font-size: 14.5px;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+  }
+  .brand span { color: var(--primary); }
+  .nav {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .nav a {
+    text-decoration: none;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 5px 11px;
+    border-radius: 6px;
+    transition: all 0.15s ease;
+  }
+  .nav a:hover {
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+
+  .container {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 28px 24px 72px;
+  }
+
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #1d4ed8 100%);
+    color: #ffffff;
+    border-radius: 16px;
+    padding: 32px 36px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+    margin-bottom: 24px;
+  }
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: rgba(255, 255, 255, 0.14);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+  }
+  .hero h1 {
+    margin: 0 0 10px;
+    font-size: 27px;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+  }
+  .hero p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 14.5px;
+    max-width: 920px;
+  }
+  .meta-row {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.82);
+  }
+  .meta-row code {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 980px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+  .kpi-label {
+    font-size: 12px;
+    color: var(--subtle);
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .kpi-value {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 5px;
+  }
+  .c-blue { color: var(--primary); }
+  .c-red { color: var(--red); }
+  .c-amber { color: var(--amber); }
+  .c-green { color: var(--green); }
+  .c-purple { color: var(--purple); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px 28px;
+    box-shadow: var(--shadow);
+    margin-bottom: 22px;
+  }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-size: 19px;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .sec-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .section-tag {
+    font-size: 12px;
+    color: var(--subtle);
+    font-weight: 500;
+  }
+
+  .callout {
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin: 14px 0 18px;
+    border-left: 4px solid var(--primary);
+    background: var(--primary-soft);
+    font-size: 13.8px;
+  }
+  .callout.warn {
+    border-left-color: var(--amber);
+    background: var(--amber-soft);
+  }
+  .callout.danger {
+    border-left-color: var(--red);
+    background: var(--red-soft);
+  }
+  .callout.ok {
+    border-left-color: var(--green);
+    background: var(--green-soft);
+  }
+  .callout strong { color: var(--ink); }
+
+  .badge {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .b-red { background: var(--red-soft); color: var(--red); border: 1px solid #fecaca; }
+  .b-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid #fde68a; }
+  .b-green { background: var(--green-soft); color: var(--green); border: 1px solid #a7f3d0; }
+  .b-blue { background: var(--primary-soft); color: var(--primary); border: 1px solid #bfdbfe; }
+  .b-purple { background: var(--purple-soft); color: var(--purple); border: 1px solid #ddd6fe; }
+  .b-slate { background: var(--slate-soft); color: var(--muted); border: 1px solid var(--border-strong); }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    background: #f1f5f9;
+    color: #0f172a;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  pre {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 14px 16px;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    line-height: 1.55;
+    margin: 10px 0;
+  }
+  pre code {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    margin: 14px 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    background: #fff;
+  }
+  th {
+    background: #f8fafc;
+    color: var(--ink);
+    font-weight: 700;
+    text-align: left;
+    padding: 11px 13px;
+    border-bottom: 1px solid var(--border-strong);
+    white-space: nowrap;
+  }
+  td {
+    padding: 11px 13px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #fafcff; }
+
+  .pain-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 14px;
+  }
+  @media (max-width: 900px) {
+    .pain-grid { grid-template-columns: 1fr; }
+  }
+  .pain-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    background: #fcfdff;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pain-card.full { grid-column: 1 / -1; }
+  .pain-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .pain-title {
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--ink);
+  }
+  .quote {
+    margin: 2px 0;
+    padding: 9px 12px;
+    background: #f8fafc;
+    border-left: 3px solid #94a3b8;
+    border-radius: 0 6px 6px 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: #334155;
+    line-height: 1.5;
+  }
+  .quote .src {
+    display: block;
+    margin-top: 4px;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    font-size: 11.5px;
+    color: var(--subtle);
+  }
+  .kv-line {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .kv-line strong { color: var(--ink); }
+  .problem-box {
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-size: 12.8px;
+    color: #7c2d12;
+    line-height: 1.55;
+  }
+  .problem-box strong { color: #9a3412; }
+
+  .svg-box {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin: 14px 0;
+    overflow-x: auto;
+  }
+  .svg-caption {
+    font-size: 12px;
+    color: var(--subtle);
+    margin-top: 8px;
+    text-align: center;
+  }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  @media (max-width: 900px) {
+    .two-col { grid-template-columns: 1fr; }
+  }
+  .mini-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 15px 18px;
+    background: #ffffff;
+  }
+  .mini-box h3 {
+    margin: 0 0 8px;
+    font-size: 14.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mini-box ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+  .mini-box li { margin-bottom: 6px; }
+
+  .roadmap {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 12px;
+  }
+  @media (max-width: 900px) {
+    .roadmap { grid-template-columns: 1fr; }
+  }
+  .step-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    background: #ffffff;
+  }
+  .step-card .prio {
+    font-size: 11.5px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    display: inline-block;
+  }
+  .step-card h4 {
+    margin: 0 0 8px;
+    font-size: 15px;
+  }
+  .step-card p, .step-card ul {
+    margin: 0;
+    font-size: 13.2px;
+    color: var(--muted);
+  }
+  .step-card ul { padding-left: 17px; margin-top: 6px; }
+  .step-card li { margin-bottom: 4px; }
+
+  footer {
+    text-align: center;
+    font-size: 12px;
+    color: var(--subtle);
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">WorkSwarm <span>extensions_v2</span> 插件能力缺口与演进分析报告</div>
+    <nav class="nav">
+      <a href="#overview">总览全景</a>
+      <a href="#sec1">1. Worker 撞墙缺口</a>
+      <a href="#sec2">2. 已满足却被阻塞</a>
+      <a href="#sec3">3. 上游更新已解锁</a>
+      <a href="#sec4">4. 最新版仍无法满足</a>
+      <a href="#sec5">5. 落地建议</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+
+  <section class="hero">
+    <div class="hero-eyebrow">FlashRSI · Meta-Harness 实证审计报告 · 2026-12-24</div>
+    <h1>WorkSwarm 系统插件能力缺口、阻塞根因与上游演进深度分析</h1>
+    <p>
+      基于 FlashRSI 仓库中全部 <strong>24 组历史 WorkSwarm 演化实验（85 份 Worker 轨迹、498 条有效撞墙原话）</strong>，
+      交叉核对实验锁定版本（<code>2026-12-14</code>）与上游最新 <code>upstream/develop</code>（<code>2026-12-24</code>）源码，
+      回答四个核心问题：Worker 到底想改什么却改不了？哪些其实能改但被 Skill/环境拦住了？上游 10 天更新解锁了哪些？以及最新代码下依然无解的永久边界在哪里。
+    </p>
+    <div class="meta-row">
+      <span>实验锁定基线：<code>workswarm@1d342981dd</code> + <code>agent-core@e892fbb18</code>（2026-12-14）</span>
+      <span>上游最新核对：<code>workswarm@76c8f20e94</code> (+332) + <code>agent-core@071b19c86</code> (+203)（2026-12-24）</span>
+      <span>目标运行模式：<code>minimal</code>（新版别名 <code>normal</code>）+ <code>minimal-runtime.patch</code></span>
+    </div>
+  </section>
+
+  <section class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">审计历史实验样本</div>
+      <div class="kpi-value c-blue">24 组 / 85 步</div>
+      <div class="kpi-sub">覆盖 12-02 ~ 12-24 全部 WS 演化轨迹</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Worker 明确撞墙缺口</div>
+      <div class="kpi-value c-red">7 大类</div>
+      <div class="kpi-sub">提取出 498 条插件边界受限原话</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">已满足却被阻塞项</div>
+      <div class="kpi-value c-amber">6 项</div>
+      <div class="kpi-sub">Skill 缺范例 / 误读接口 / 自测与轨迹盲区</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">12-24 上游新增解锁</div>
+      <div class="kpi-value c-green">5/7 痛点可解</div>
+      <div class="kpi-sub">核心为 <code>rail.register</code>（但 <code>minimal</code> 未开）</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">最新版仍无解边界</div>
+      <div class="kpi-value c-purple">6 类</div>
+      <div class="kpi-sub">超参 / <code>model.*</code> / <code>compact</code> / <code>tool.describe</code> 等</div>
+    </div>
+  </section>
+
+  <!-- 总览全景图 -->
+  <section id="overview" class="card">
+    <div class="section-head">
+      <h2><span class="sec-num">0</span>核心结论与能力演进全景图</h2>
+      <span class="section-tag">从 12-14 锁定版 → 12-24 上游新版 → 补丁解锁后的完整切面</span>
+    </div>
+
+    <div class="callout">
+      <strong>一句话总结：</strong>过去 WS Worker 并非只想改提示词，而是反复尝试写<strong>交卷前自检续跑、中途 Steering 墙钟止损、工具参数改写、主动压缩、动态加工具与超参控制</strong>，却在 <code>12-14</code> 版本中遭遇两重封锁：一是当时上游<strong>本身还没有</strong> <code>rail.register</code> 等核心能力；二是已经具备的部分能力（如 <code>tool.call</code> 改参数、<code>ops.tool.register</code>、<code>ops.tool.call</code>）因 <strong>Skill 偏导航缺范例、轨迹不可见、早期无本地自测环境</strong>而被 Worker 误判或放弃。截至 <code>12-24</code>，上游合入的 <code>rail.register</code> 是一次质变级跃迁，理论上可一口气解锁 5 大痛点——但目前被 <strong><code>minimal</code> 未开 <code>"event"</code> 模式</strong> 与 <strong><code>eval_mode</code> 跳过门控</strong> 两把锁挡在门外。
+    </div>
+
+    <div class="svg-box">
+      <svg viewBox="0 0 1120 390" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="WorkSwarm插件能力演进四层架构全景图">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="1120" height="390" rx="10" fill="#f8fafc" />
+
+        <!-- Title row -->
+        <text x="24" y="30" font-size="14" font-weight="700" fill="#0f172a">WorkSwarm Agent 级插件能力四象限演进图（12-14 实测现状 vs 12-24 上游代码）</text>
+
+        <!-- Col 1: 12-14 已通且常用 -->
+        <rect x="20" y="48" width="252" height="320" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5" />
+        <rect x="20" y="48" width="252" height="38" rx="10" fill="#047857" />
+        <text x="34" y="72" font-size="13" font-weight="700" fill="#ffffff">A. 12-14 已通且实际使用</text>
+        <text x="34" y="108" font-size="12" font-weight="700" fill="#065f46">入口 &amp; 执行期基础事件</text>
+        <text x="34" y="128" font-size="11.5" fill="#1e293b">• prompt.context（首轮上下文块）</text>
+        <text x="34" y="147" font-size="11.5" fill="#1e293b">• prompt.section（每步系统段）</text>
+        <text x="34" y="166" font-size="11.5" fill="#1e293b">• prompt.compose / attachment</text>
+        <text x="34" y="185" font-size="11.5" fill="#1e293b">• turn.start / turn.step（多当计数）</text>
+        <text x="34" y="204" font-size="11.5" fill="#1e293b">• tool.call（仅拼返回文本尾部）</text>
+        <text x="34" y="223" font-size="11.5" fill="#1e293b">• turn.complete / session.end</text>
+        <rect x="32" y="246" width="228" height="108" rx="8" fill="#ffffff" stroke="#a7f3d0" />
+        <text x="42" y="266" font-size="11.5" font-weight="700" fill="#047857">实测覆盖结果</text>
+        <text x="42" y="286" font-size="11" fill="#334155">依赖 minimal-runtime.patch</text>
+        <text x="42" y="303" font-size="11" fill="#334155">补传 extension_bus 后生效。</text>
+        <text x="42" y="320" font-size="11" fill="#334155">实际 95% 演化停留在“提示词</text>
+        <text x="42" y="337" font-size="11" fill="#334155">+ 倒计时文本 + 工具尾部提示”。</text>
+
+        <!-- Col 2: 12-14 已满足但被阻塞 -->
+        <rect x="296" y="48" width="252" height="320" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" />
+        <rect x="296" y="48" width="252" height="38" rx="10" fill="#b45309" />
+        <text x="310" y="72" font-size="13" font-weight="700" fill="#ffffff">B. 12-14 已满足但被阻塞</text>
+        <text x="310" y="108" font-size="12" font-weight="700" fill="#92400e">能力存在，但未被用起来</text>
+        <text x="310" y="128" font-size="11.5" fill="#1e293b">• tool.call 改 arguments + 计时</text>
+        <text x="310" y="147" font-size="11.5" fill="#1e293b">• ops.tool.register 动态加工具</text>
+        <text x="310" y="166" font-size="11.5" fill="#1e293b">• ops.tool.call("bash") / ops.fs</text>
+        <text x="310" y="185" font-size="11.5" fill="#1e293b">• turn.step 改写 tool_uses/stop</text>
+        <text x="310" y="204" font-size="11.5" fill="#1e293b">• tool.register（仅缺开关）</text>
+        <text x="310" y="223" font-size="11.5" fill="#1e293b">• session.start / usage 通知</text>
+        <rect x="308" y="246" width="228" height="108" rx="8" fill="#ffffff" stroke="#fde68a" />
+        <text x="318" y="266" font-size="11.5" font-weight="700" fill="#b45309">主要阻塞根因</text>
+        <text x="318" y="286" font-size="11" fill="#334155">1) Skill 只给路径索引缺范例</text>
+        <text x="318" y="303" font-size="11" fill="#334155">2) Worker 误读 tool.call 为事后</text>
+        <text x="318" y="320" font-size="11" fill="#334155">3) 轨迹不显示改写后 ToolMsg</text>
+        <text x="318" y="337" font-size="11" fill="#334155">4) 早期无离线 venv 不敢冒险</text>
+
+        <!-- Col 3: 12-24 上游更新新增解锁 -->
+        <rect x="572" y="48" width="252" height="320" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" />
+        <rect x="572" y="48" width="252" height="38" rx="10" fill="#1d4ed8" />
+        <text x="586" y="72" font-size="13" font-weight="700" fill="#ffffff">C. 12-24 上游新增解锁</text>
+        <text x="586" y="108" font-size="12" font-weight="700" fill="#1e40af">核心突破：rail.register（12-24）</text>
+        <text x="586" y="128" font-size="11.5" fill="#1e293b">• request_model_continue 续跑</text>
+        <text x="586" y="147" font-size="11.5" fill="#1e293b">• push_steering 中途注入提醒</text>
+        <text x="586" y="166" font-size="11.5" fill="#1e293b">• request_force_finish 强停</text>
+        <text x="586" y="185" font-size="11.5" fill="#1e293b">• before_model_call 读/建上下文</text>
+        <text x="586" y="204" font-size="11.5" fill="#1e293b">• skill.register / subagent.reg</text>
+        <text x="586" y="223" font-size="11.5" fill="#1e293b">• Bash 后台完成通知（agent-core）</text>
+        <rect x="584" y="246" width="228" height="108" rx="8" fill="#ffffff" stroke="#bfdbfe" />
+        <text x="594" y="266" font-size="11.5" font-weight="700" fill="#1d4ed8">当前落地前提（两把锁）</text>
+        <text x="594" y="286" font-size="11" fill="#334155">目前仅接 work / code / team，</text>
+        <text x="594" y="303" font-size="11" fill="#334155">minimal 未开 event 模式且</text>
+        <text x="594" y="320" font-size="11" fill="#334155">eval_mode 主动跳过；改补丁</text>
+        <text x="594" y="337" font-size="11" fill="#334155">约 10 行即可对 minimal 解锁。</text>
+
+        <!-- Col 4: 最新版依然无解 -->
+        <rect x="848" y="48" width="252" height="320" rx="10" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5" />
+        <rect x="848" y="48" width="252" height="38" rx="10" fill="#b91c1c" />
+        <text x="862" y="72" font-size="13" font-weight="700" fill="#ffffff">D. 12-24 最新版仍无法满足</text>
+        <text x="862" y="108" font-size="12" font-weight="700" fill="#991b1b">待定义 / 架构护栏锁定</text>
+        <text x="862" y="128" font-size="11.5" fill="#1e293b">• 改 temperature / max_tokens</text>
+        <text x="862" y="147" font-size="11.5" fill="#1e293b">• 动态路由 / 切换推理强度</text>
+        <text x="862" y="166" font-size="11.5" fill="#1e293b">• model.complete / fork / classify</text>
+        <text x="862" y="185" font-size="11.5" fill="#1e293b">• tool.describe / list 改内置描述</text>
+        <text x="862" y="204" font-size="11.5" fill="#1e293b">• session.compact 生产引擎绑定</text>
+        <text x="862" y="223" font-size="11.5" fill="#1e293b">• 改删宿主 protected Rail / 杀进程</text>
+        <rect x="860" y="246" width="228" height="108" rx="8" fill="#ffffff" stroke="#fecaca" />
+        <text x="870" y="266" font-size="11.5" font-weight="700" fill="#b91c1c">为什么仍无解</text>
+        <text x="870" y="286" font-size="11" fill="#334155">1) model.* / tool.describe /</text>
+        <text x="870" y="303" font-size="11" fill="#334155">   process.run 官方仍标“待定义”</text>
+        <text x="870" y="320" font-size="11" fill="#334155">2) compact 上游刻意未接生产</text>
+        <text x="870" y="337" font-size="11" fill="#334155">3) protected Rail 防篡改是硬约束</text>
+
+        <!-- Connecting arrows -->
+        <line x1="272" y1="208" x2="294" y2="208" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr)" />
+        <line x1="548" y1="208" x2="570" y2="208" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr)" />
+        <line x1="824" y1="208" x2="846" y2="208" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr)" />
+      </svg>
+      <div class="svg-caption">图 1：WorkSwarm 扩展能力从“当前实测已用（A）”到“已具备但阻塞（B）”、“上游新增可解锁（C）”、“最新版仍无解（D）”的四段全景</div>
+    </div>
+  </section>
+
+  <!-- 第 1 章 -->
+  <section id="sec1" class="card">
+    <div class="section-head">
+      <h2><span class="sec-num">1</span>哪些事件 / 能力 Worker 想改，但是插件系统不满足</h2>
+      <span class="section-tag">来自 24 组 WS 演化实验、85 份 Worker 轨迹的 498 条实证撞墙记录</span>
+    </div>
+
+    <p style="margin-top:0;color:var(--muted);">
+      扫描全部历史 WorkSwarm Worker 的思考链与设计总结后发现：Worker 在诊断 Terminal-Bench 失败轨迹时，提出过非常精准的工程级 Harness 改造方案，但在查完 <code>plugin-references</code> 源码后，反复在以下 <strong>7 类核心能力</strong> 上撞墙并被迫放弃。
+    </p>
+
+    <div class="pain-grid">
+      <!-- 1 -->
+      <div class="pain-card">
+        <div class="pain-header">
+          <div class="pain-title">① 交卷前自检拦截 / 过早结束时强制续跑</div>
+          <span class="badge b-red">最高价值缺口</span>
+        </div>
+        <div class="problem-box"><strong>Worker 发现的具体问题：</strong>模型频发“自以为做完但实际未达标”的过早交卷——例如 <code>large-scale-text-editing</code> 在 <code>/tmp</code> 副本验证通过后只保存了 <code>apply_macros.vim</code> 却忘了应用到真实的 <code>/app/input.csv</code>（或漏写 <code>:wq</code>）；<code>polyglot-rust-c</code> 交付目录残留多余二进制；<code>adaptive-rejection-sampler</code> / <code>sanitize-git-repo</code> / <code>query-optimize</code> 只在自造样例上跑通就自信交卷，未过评测器真实边界。</div>
+        <div class="kv-line"><strong>Worker 想做什么：</strong>在模型准备停止工具调用、输出最终答复前，触发校验钩子检查产物文件是否落盘/格式是否正确；未通过则驳回结束，逼模型继续修完。</div>
+        <div class="kv-line"><strong>插件系统为何不满足：</strong>仅有事后通知的 <code>turn.complete</code> / <code>session.end</code>，缺少类似 DSH <code>agent/turn-stopping</code> 的“停机前拦截并续跑”事件。</div>
+        <div class="quote">
+          "Idea: Self-verification via a final 'checkpoint' hook. Use turn.complete or session.end to... no, can't modify agent behavior at that point."
+          <span class="src">来源：final_experiments/workswarm/train20_5step/trajectories/00006-worker.json</span>
+        </div>
+        <div class="quote">
+          "I can't un-finalize... When the agent is about to finalize (turn.step with empty tool_uses), I could inject into the NEXT prompt.section. But there is no next step after finalization. So that doesn't work."
+          <span class="src">来源：workswarm-minimal-bailian-terminalbench-20261208/.../00015-worker.json</span>
+        </div>
+      </div>
+
+      <!-- 2 -->
+      <div class="pain-card">
+        <div class="pain-header">
+          <div class="pain-title">② 中途向对话流注入 User / Steering 提醒</div>
+          <span class="badge b-red">最高频 · 212 条记录</span>
+        </div>
+        <div class="problem-box"><strong>Worker 发现的具体问题：</strong>两大高频失分模式在长任务中途失控——一是<strong>墙钟硬超时</strong>（<code>make-doom-for-mips</code>、<code>compile-compcert</code>、<code>query-optimize</code>、<code>adaptive-rejection-sampler</code> 等一头扎进构建/调优，直到 900s/2400s 被宿主强杀）；二是<strong>盲目循环耗尽步数</strong>（<code>winning-avg-corewars</code> 连续跑上百轮 <code>pmars</code> 随机搜索撞满 101 步仍未收敛交卷）。</div>
+        <div class="kv-line"><strong>Worker 想做什么：</strong>读取 <code>FLASHRSI_CASE_DEADLINE_MONOTONIC_NS</code> 或检测卡死重试循环，在运行中途向模型插入高权重的 Steering / User 倒计时提醒（对标旧版 DSH 拿 24/30 的 6/11/13m 止损钩子）。</div>
+        <div class="kv-line"><strong>插件系统为何不满足：</strong><code>prompt.context</code> 整道题仅触发 1 次；<code>turn.start</code> / <code>turn.step</code> / <code>tool.call</code> 均无法往消息窗口插入新的 user/steering 消息。被迫改写 <code>prompt.section("identity")</code> 又会破坏 KV Cache 前缀。</div>
+        <div class="quote">
+          "Deadline awareness: ... how to surface it to the model? Via prompt.context (only fires once per turn at start) or... Actually there's no easy way to inject mid-turn."
+          <span class="src">来源：final_experiments/workswarm/train20_5step/trajectories/00003-worker.json</span>
+        </div>
+        <div class="quote">
+          "turn.step wraps each model call — I can rewrite answer/tool_uses/stop_reason. But I can't inject new user messages there directly."
+          <span class="src">来源：workswarm-minimal-bailian-terminalbench-20261208/.../00003-worker.json</span>
+        </div>
+      </div>
+
+      <!-- 3 -->
+      <div class="pain-card">
+        <div class="pain-header">
+          <div class="pain-title">③ 主动上下文压缩与用量感知策略</div>
+          <span class="badge b-red">长轨迹痛点</span>
+        </div>
+        <div class="problem-box"><strong>Worker 发现的具体问题：</strong>在 56–101 步的长尾难题（如 <code>make-doom-for-mips</code> 56 轮编译排错、<code>winning-avg-corewars</code> 101 轮迭代）中，大量早期失败日志与冗长工具输出持续堆积在上下文里，既拖慢推理又稀释模型对当前目标和规则的注意力，后期频繁重复已失败的尝试。</div>
+        <div class="kv-line"><strong>Worker 想做什么：</strong>在 60–100 步的长轨迹中监听上下文占用率，主动触发压缩、裁剪老旧工具输出或切换省 Token 策略。</div>
+        <div class="kv-line"><strong>插件系统为何不满足：</strong><code>session.compact</code> 上游刻意未绑定生产引擎（调用必抛 <code>COMPACT_NOT_INTEGRATED</code>）；<code>context.usage.updated</code> 与 <code>session.start</code> 在 <code>minimal</code> 未接线；<code>ContextProcessorRail</code> 内部未埋扩展事件。</div>
+        <div class="quote">
+          "Alternatively: register an event handler that auto-compresses context. There's session.compact but compact_service unbound. Not available."
+          <span class="src">来源：workswarm-formal-company-gptplus5-20261214e/.../00012-worker.json</span>
+        </div>
+        <div class="quote">
+          "in minimal mode, session.start and context.usage.updated are not wired, and ops.session may be limited."
+          <span class="src">来源：final_experiments/workswarm/train20_5step/trajectories/00009-worker.json</span>
+        </div>
+      </div>
+
+      <!-- 4 -->
+      <div class="pain-card">
+        <div class="pain-header">
+          <div class="pain-title">④ 修改内置工具 Schema / 描述与启动期工具装配</div>
+          <span class="badge b-amber">结构受限</span>
+        </div>
+        <div class="problem-box"><strong>Worker 发现的具体问题：</strong>模型在硬构建题（<code>compile-compcert</code>、<code>make-doom-for-mips</code>）里反复用 <code>sleep 300</code> 傻等 Coq 构建、或给单条 <code>sqlite3</code>/<code>opam install</code> 传高达 <code>timeout:900~2400</code> 把整道题预算卡死；Worker 发现单靠 System Prompt 写纪律约束力太弱，模型更容易遵守工具本身的参数描述或直接调用专用工具。</div>
+        <div class="kv-line"><strong>Worker 想做什么：</strong>覆写 <code>bash</code> / <code>read_file</code> 的工具描述与参数约束（例如强调短超时、后台重定向），或在启动期挂入新工具。</div>
+        <div class="kv-line"><strong>插件系统为何不满足：</strong><code>tool.describe</code> / <code>tool.list</code> 全模式仍为“待定义”；<code>minimal</code> 的 3 个内置工具及其描述硬编码在 <code>interface_minimal.py</code>，且未开启 <code>tool_registration_mode="event"</code>。</div>
+        <div class="quote">
+          "The 3 tools (bash, read_file, skill_tool) are hardcoded in create_agent_session ... So a plugin can't easily add tools via the extension bus - the tools are hardcoded. The tool descriptions are hardcoded too."
+          <span class="src">来源：workswarm-formal-company-gptplus5-20261214e/.../00003-worker.json</span>
+        </div>
+      </div>
+
+      <!-- 5 -->
+      <div class="pain-card">
+        <div class="pain-header">
+          <div class="pain-title">⑤ 调整模型推理参数与超时强制中止循环</div>
+          <span class="badge b-red">运行时锁死</span>
+        </div>
+        <div class="problem-box"><strong>Worker 发现的具体问题：</strong>① <strong>过度思考拖死预算</strong>：在 <code>network-retry-20261205</code> 等批次中，模型单步吐出数千 token 的超长 <code>reasoning</code> 流（<code>max_tokens:65535</code> 无限制），大量时间耗在无休止思考上；② <strong>撞墙前未落盘</strong>：<code>make-doom-for-mips</code> 第 56 轮仍在改 <code>doomgeneric</code> 源码，撞到 900s 直接被杀、连可评测的半成品都没保住。</div>
+        <div class="kv-line"><strong>Worker 想做什么：</strong>收紧 <code>max_tokens</code> / <code>temperature</code> / reasoning 思考深度以压低单步耗时；或在逼近墙钟上限时强停 ReAct 循环避免被宿主判超时 0 分。</div>
+        <div class="kv-line"><strong>插件系统为何不满足：</strong>模型推理参数锁死在 <code>RunConfig</code> 中，事件层无修改入口；也没有强停外层 ReAct 循环或强制收尾的钩子。</div>
+        <div class="quote">
+          "Is there a way to reduce reasoning time? Possibly not via the plugin. The max_tokens: 65535 and reasoning behavior are model/runtime properties I can't change."
+          <span class="src">来源：workswarm-system-plugin-terminalbench-network-retry-20261205/.../00006-worker.json</span>
+        </div>
+        <div class="quote">
+          "on turn.step/turn.complete, could the plugin detect the deadline and force a finalization? Not really — the plugin can't stop the loop."
+          <span class="src">来源：workswarm-minimal-bailian-terminalbench-20261208/.../00009-worker.json</span>
+        </div>
+      </div>
+
+      <!-- 6 -->
+      <div class="pain-card">
+        <div class="pain-header">
+          <div class="pain-title">⑥ 工具执行前参数审检、运行中强杀与结构化错误信号</div>
+          <span class="badge b-amber">契约偏窄</span>
+        </div>
+        <div class="problem-box"><strong>Worker 发现的具体问题：</strong>① <strong>长命令阻塞与轮询空耗</strong>：轨迹中频繁出现前景 <code>sqlite3</code> 挂住 162s（传了 <code>timeout:900</code>）、<code>opam install</code> 卡死，以及模型在 900s 总预算里足足花 <strong>~430s</strong> 以 15 秒步长 <code>sleep</code> 轮询后台 <code>apt-get install</code>；② <strong>失败命令反复盲试</strong>：想对非零退出/超时命令自动附诊断提示，却没有结构化 <code>is_error</code> 字段。</div>
+        <div class="kv-line"><strong>Worker 想做什么：</strong>在权限检查阶段读取/拦截危险参数；对卡死的 <code>bash</code> 子进程中途强杀；准确读取工具失败标记 <code>is_error</code>。</div>
+        <div class="kv-line"><strong>插件系统为何不满足：</strong><code>tool.check</code> 出于安全隔离刻意<strong>不暴露 <code>arguments</code></strong>，只能返回 <code>allow/ask/deny</code>；无法中止已启动的 <code>bash</code> 进程；<code>ToolCallEventOutput</code> 只给 <code>text/result</code> 不给 <code>is_error</code>，被迫拿正则硬抠 <code>Exit Code:</code>。</div>
+        <div class="quote">
+          "I can't easily cancel a running bash command. Skip." / "ToolCallEventOutput only exposes text and result, not is_error."
+          <span class="src">来源：formal-company-20261214e/00006-worker.json &amp; bailian-20261208/00012-worker.json</span>
+        </div>
+      </div>
+
+      <!-- 7 -->
+      <div class="pain-card full">
+        <div class="pain-header">
+          <div class="pain-title">⑦ 插件独立执行进程 / 独立调用辅助 LLM 做校验或分类</div>
+          <span class="badge b-purple">待定义空白</span>
+        </div>
+        <div class="problem-box"><strong>Worker 发现的具体问题：</strong>多组实验反复出现“明明算对了，却栽在交付物格式细节”的近失题（Format near-misses）——如 <code>out.txt</code> 里在答案/flag 旁边多写了多余解释性文字、<code>large-scale-text-editing</code> 写了 <code>wq</code> 漏了冒号 <code>:wq</code>、<code>polyglot-rust-c</code> 交付目录多留了编译产物。Worker 认为纯靠模型自律容易疏漏，想在插件侧直接跑确定性脚本或轻量 LLM 复核。</div>
+        <div class="kv-line"><strong>Worker 想做什么：</strong>由插件在后台独立跑校验脚本（<code>process.run</code>）或发起轻量模型二次核验/摘要（<code>model.complete</code> / <code>model.fork</code>），而不污染主对话流。</div>
+        <div class="kv-line"><strong>插件系统为何不满足：</strong><code>process.run</code>、<code>process.spawn</code>、<code>model.complete</code>、<code>model.fork</code>、<code>model.classify</code> 在官方 API 索引中全为「待定义」，没有公开可用实现。</div>
+        <div class="quote">
+          "Format near-misses (flag with prose, wq vs :wq)... the plugin could inspect the final deliverable files at turn.complete or session.end and... but the plugin can't run bash itself unless there's an Ops method to run code."
+          <span class="src">来源：workswarm-formal-company-gptplus5-20261214e/.../00015-worker.json</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 第 2 章 -->
+  <section id="sec2" class="card">
+    <div class="section-head">
+      <h2><span class="sec-num">2</span>哪些是插件系统已经满足，但是 Skill 写得不好或其他原因阻塞了</h2>
+      <span class="section-tag">逐项核对 agent-core@e892fbb18 与 workswarm-system-plugin-map 源码后发现的 6 项“假缺口”</span>
+    </div>
+
+    <div class="callout warn">
+      <strong>关键发现：</strong>把 Worker 抱怨“做不到”的原话逐条回查 <code>12-14</code> 源码后，发现有 <strong>6 项能力其实当时就已经满足（或仅差一个宿主开关）</strong>，Worker 之所以完全没用起来或误以为不能做，根源不在总线能力缺失，而在 <strong>Skill 偏抽象导航缺代码范例、轨迹可观测性盲区、早期缺少本地离线自测环境、以及 <code>minimal</code> 默认开关未开</strong>。
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:14%">实际已满足的能力</th>
+            <th style="width:18%">Worker 发现的问题<br/>（为什么想改）</th>
+            <th style="width:21%">源码事实（12-14 即已可用）</th>
+            <th style="width:19%">Worker 的真实误判 / 表现</th>
+            <th style="width:18%">真正阻塞原因</th>
+            <th style="width:10%">阻塞归类</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. <code>tool.call</code> 改写 <code>bash</code> 参数 + 测执行耗时</strong></td>
+            <td>发现模型跑 <code>sqlite3</code> 传 <code>timeout:900</code> 阻塞 162s、<code>opam install</code> 挂死、且花 <strong>~430s/900s</strong> 轮询 <code>sleep 15</code> 等后台 <code>apt-get</code>，想强行封顶前景超时并对慢命令报警。</td>
+            <td><code>tool_call.py:25</code> 明写 <code>ToolCallEventInput: handlers may only replace arguments</code>，CORE 会把改写后的 <code>arguments</code> 送进 <code>invoke_original</code>；且作为洋葱中间件包住 <code>await event_next(event)</code>，前后用 <code>time.monotonic()</code> 即可精准测耗时。</td>
+            <td>Worker 误以为 <code>"tool.call is already post-hoc, cannot rewrite arguments"</code>，又误以为 <code>"can't easily measure duration in the handler"</code>，白白放弃了超时封顶与慢命令告警。</td>
+            <td><code>workswarm-system-plugin-map</code> 与 <code>runtime-facts.md</code> 只写了一句 <em>"wraps a batch of tool calls"</em>，未说明可改 <code>arguments</code> 与包 <code>event_next</code> 计时，也无最小示例；Worker 看完 <code>tool.check</code> 无参数就误以为两边都不能改。</td>
+            <td><span class="badge b-amber">Skill 缺范例</span><br/><span class="badge b-slate" style="margin-top:4px;">接口误读</span></td>
+          </tr>
+          <tr>
+            <td><strong>2. 运行时动态注册新工具（<code>ops.tool.register</code>）</strong></td>
+            <td>发现 <code>compile-compcert</code>、<code>make-doom-for-mips</code> 等重构建题里模型频繁 <code>sleep 300</code> 傻等或误用工具，仅靠提示词效果有限，想给 Agent 加专用辅助工具。</td>
+            <td><code>tool_register.py</code> CORE 通过 <code>get_agent_runtime().get(session_id)</code> 获取活 <code>DeepAgent</code> 并执行 <code>agent.load_plugin_ability(tools=tool)</code>；在 <code>turn.start</code> 等有活跃会话的钩子里理论上即可动态注册新工具。</td>
+            <td>Worker 看到 <code>minimal</code> 静态建了 3 个工具，直接下结论 <code>"a plugin can't easily add tools"</code>，全部 24 组实验 <strong>0 次</strong>尝试调用 <code>ops.tool.register</code>。</td>
+            <td><code>runtime-facts.md</code> 仅写了一句模糊提示（<em>"ops.tool.register remains registered — check source"</em>），未说明何时会话绑定生效，也未给 <code>ToolRegisterSpec</code> 示例；Worker 嫌链路太深且怕 fail-open 退回，不敢碰。</td>
+            <td><span class="badge b-amber">Skill 缺范例</span><br/><span class="badge b-slate" style="margin-top:4px;">心智成本高</span></td>
+          </tr>
+          <tr>
+            <td><strong>3. 插件内读取文件 / 调宿主 <code>bash</code> 校验</strong></td>
+            <td>发现 <code>out.txt</code> 带多余解释文本、<code>large-scale-text-editing</code> 漏冒号 <code>:wq</code>、<code>polyglot-rust-c</code> 残留编译产物等格式近失题，想在交卷前用插件直接检查交付文件。</td>
+            <td><code>handler_ops/tool_ops.py</code> 早已提供 <code>ops.tool.call("bash", {"command": ...})</code>，且 <code>ops.fs.read/list/stat/exists</code> 均可直接用。</td>
+            <td>Worker 在 <code>formal-company-20261214e/00015</code> 吐槽 <code>"the plugin can't run bash itself unless there's an Ops method to run code"</code>，直接放弃了自动校验交付物格式。</td>
+            <td>官方 API 索引把 <code>process.run/spawn</code> 标成「待定义」，Worker 搜索执行命令看到“待定义”便以为无路可走，Skill 没提醒可用 <code>ops.tool.call("bash", ...)</code> 或 <code>ops.fs.*</code> 替代。</td>
+            <td><span class="badge b-amber">Skill / 文档误导</span></td>
+          </tr>
+          <tr>
+            <td><strong>4. <code>turn.step</code> 改写 <code>tool_uses</code> / <code>stop_reason</code> / <code>answer</code></strong></td>
+            <td>发现 <code>winning-avg-corewars</code> 连续 101 轮盲跑 <code>pmars</code> 死循环、<code>make-doom-for-mips</code> 临近超时仍不停调工具不收尾，想截断重复调用或引导软着陆。</td>
+            <td><code>turn.py:86</code> 的 <code>TurnStepOutput</code> 明确允许改写 <code>answer</code>、<code>tool_uses</code>、<code>stop_reason</code>（可在死循环或临近超时时截断重复调用）。</td>
+            <td>历次实验几乎只拿 <code>turn.step</code> 当一个只读的 <code>step += 1</code> 计数器，从未敢用它做重复调用阻断或软着陆控制。</td>
+            <td>Skill 刻意强调 <em>"does not prescribe which events or mechanisms to modify"</em>，只给路径不给高阶模式说明；且 DTO 校验严格（改错即抛 <code>EVENTS_PAYLOAD_INVALID</code>），Worker 怕写挂整轮。</td>
+            <td><span class="badge b-amber">Skill 偏纯导航</span><br/><span class="badge b-slate" style="margin-top:4px;">风险规避</span></td>
+          </tr>
+          <tr>
+            <td><strong>5. 复杂 Handler 的验证与效果归因（<code>tool.call</code> / <code>prompt.section</code>）</strong></td>
+            <td>发现候选 v2 在 <code>query-optimize</code> 与 <code>winning-avg-corewars</code> 上回退，想排查自己加的 <code>tool.call</code> 失败提示是否误伤；多轮想写动态钩子但担心线上加载报错归零。</td>
+            <td><code>prompt.section</code> 与 <code>tool.call</code> 在 <code>minimal</code> 均实际运行并改写模型输入 / <code>ToolMessage</code>。</td>
+            <td>12-23 Worker 在 <code>00009-worker.json</code> 发现 <code>tool/result</code> 里搜不到自己注入的 <code>[Hint:]</code>，怀疑根本没触发；12-02~12-14 多数 Worker 因本地缺 <code>pydantic/openjiuwen</code> 无法实测总线，被迫保守退回只改文案。</td>
+            <td>① <strong>轨迹可观测性盲区</strong>：轨迹 <code>tool/result</code> 记的是原始 <code>data.output</code>，不记录 <code>tool.call</code> 改写后的模型侧 <code>ToolMessage</code> 文本；② <strong>早期本地自测环境缺失</strong>（后期才在 <code>_plugin_references.py</code> 补了离线 <code>worker-venv</code>）。</td>
+            <td><span class="badge b-blue">轨迹盲区</span><br/><span class="badge b-blue" style="margin-top:4px;">早期缺自测环境</span></td>
+          </tr>
+          <tr>
+            <td><strong>6. 启动期 <code>tool.register</code> / <code>session.start</code> / <code>context.usage.updated</code></strong></td>
+            <td>发现长轨迹（56–101 步）上下文持续膨胀，且想在会话初始化时按真实上下文用量或一次性建工具做自适应策略。</td>
+            <td>12-14 上游 <code>DeepAgent</code> 已有 <code>tool_registration_mode="event"</code>，宿主也有 <code>session.start</code> 与用量通知事件。</td>
+            <td>Worker 查完 <code>interface_minimal.py</code> 确认这几个事件在 <code>minimal</code> 永远不触发，只能跳过。</td>
+            <td>不是插件系统没能力，而是 <strong><code>minimal</code> 适配器未开开关</strong>（默认 <code>tool_registration_mode="legacy"</code>）且未把宿主生命周期事件接到 <code>MinimalAdapter</code>。</td>
+            <td><span class="badge b-purple">宿主模式未接线</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="two-col" style="margin-top:14px;">
+      <div class="mini-box">
+        <h3><span class="badge b-amber">Skill 诊断</span> <code>workswarm-system-plugin-map</code> 为什么没帮到 Worker？</h3>
+        <ul>
+          <li><strong>定位过于克制（只给地图不给“能做什么”的契约清单）</strong>：全文 136 行主要是目录路径索引，明确写了 <em>"It does not prescribe which events or mechanisms to modify"</em>，连 <code>tool.call</code> 支持改 <code>arguments</code> 和计时这种基础事实都没提。</li>
+          <li><strong>上游开发 Skill 噪音太大</strong>：<code>jiuwen-system-plugin-dev</code> 面向人类交互式开发（Git 克隆、CLI 安装、版本号递增、Web UI 卡片），Worker 花大量步数过滤无关流程，反而没读透 <code>handler_ops</code>。</li>
+          <li><strong>种子锚定效应</strong>：种子插件只挂了 <code>prompt.context</code> + <code>instructions.md</code>，Skill 又没给其他钩子的 10 行最小模板，导致 Worker 极易停留在“改提示词”的舒适区。</li>
+        </ul>
+      </div>
+      <div class="mini-box">
+        <h3><span class="badge b-blue">工程诊断</span> Skill 之外的两大隐性阻塞</h3>
+        <ul>
+          <li><strong>轨迹看不到插件修改后的真实模型视野</strong>：<code>tool.call</code> 改了 <code>ToolMessage.text</code>，但轨迹 <code>tool/result</code> 仍落盘原始 <code>data.output</code>，导致下一轮 Worker 以为 <code>hint count == 0</code>，无法闭环迭代代码型插件。</li>
+          <li><strong><code>prompt.context</code> 拿不到原始任务文本、<code>prompt.section</code> 仅支持按 <code>name</code> 匹配</strong>：迫使 Worker 跨 <code>turn.start</code> + <code>prompt.section</code> 维护内存状态（还容易踩多线程/异步 session 串台坑）。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 第 3 章 -->
+  <section id="sec3" class="card">
+    <div class="section-head">
+      <h2><span class="sec-num">3</span>版本演进对照：12-14 无法满足 vs 12-24 上游更新后已满足</h2>
+      <span class="section-tag">workswarm (+332 commits) + agent-core (+203 commits) 逐项源码核对</span>
+    </div>
+
+    <div class="callout ok">
+      <strong>核心突破：</strong>2026-12-23/24 刚合入的 <strong><code>rail.register</code></strong>（<code>agent-core@dbddc36c7</code> + <code>workswarm@96c89ff34a</code>）允许插件向 <code>DeepAgent</code> 主循环追加自定义 <code>AgentRail</code>。通过 <code>AgentRail</code> 的生命周期钩子与 <code>AgentCallbackContext</code>，<strong>过去 WS Worker 撞墙最狠的 7 大痛点中，有 5 项在架构层面已经全部打通</strong>——前提是给 <code>minimal</code> 补上接线开关。
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:20%">能力 / Worker 痛点</th>
+            <th style="width:14%">12-14 锁定版<br/>(实验所用)</th>
+            <th style="width:16%">12-24 上游新版<br/>(work/code/team)</th>
+            <th style="width:16%">12-24 上游新版<br/>(minimal 评测态)</th>
+            <th style="width:34%">上游解锁机制与源码证据</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. 交卷前自检拦截 / 强制续跑</strong></td>
+            <td><span class="badge b-red">无法满足</span></td>
+            <td><span class="badge b-green">已满足（走 Rail）</span></td>
+            <td><span class="badge b-amber">未接线（可补丁开）</span></td>
+            <td><code>rail.register</code> 注入自定义 <code>AgentRail</code>，在 <code>after_model_call</code> / <code>after_task_iteration</code> 中调用 <code>ctx.request_model_continue()</code> 与 <code>ctx.request_retry()</code>（<code>rail/base.py</code>）。</td>
+          </tr>
+          <tr>
+            <td><strong>2. 中途注入 Steering / 墙钟止损提醒</strong></td>
+            <td><span class="badge b-red">无法满足</span><br/><small>（被迫改系统提示）</small></td>
+            <td><span class="badge b-green">已满足（走 Rail）</span></td>
+            <td><span class="badge b-amber">未接线（可补丁开）</span></td>
+            <td>自定义 <code>AgentRail</code> 可直接调 <code>ctx.push_steering(msg)</code> 往 ReAct 循环注入 Steering 消息，并支持 <code>before_steering_drain</code>，不再破坏 System Prompt KV Cache。</td>
+          </tr>
+          <tr>
+            <td><strong>3. 超时/死循环强制终止 ReAct 循环</strong></td>
+            <td><span class="badge b-red">无法满足</span></td>
+            <td><span class="badge b-green">已满足（走 Rail）</span></td>
+            <td><span class="badge b-amber">未接线（可补丁开）</span></td>
+            <td>自定义 <code>AgentRail</code> 可直接调 <code>ctx.request_force_finish(result)</code>，在墙钟或步数临界点干净收尾，避免被外部判超时 0 分。</td>
+          </tr>
+          <tr>
+            <td><strong>4. 活消息窗口读取与上下文重建</strong></td>
+            <td><span class="badge b-red">无法满足</span></td>
+            <td><span class="badge b-green">已满足（走 Rail）</span></td>
+            <td><span class="badge b-amber">未接线（可补丁开）</span></td>
+            <td><code>AgentRail.before_model_call(ctx)</code> 拿到 <code>ModelCallInputs</code>（含 <code>messages</code>、<code>model_context</code>、<code>context_usage_report</code>、<code>react_iteration</code>），支持 <code>ctx.request_context_rebuild()</code>。</td>
+          </tr>
+          <tr>
+            <td><strong>5. 工具执行前后置钩子与异常拦截</strong></td>
+            <td><span class="badge b-amber">部分满足</span><br/><small>（缺 <code>is_error</code>）</small></td>
+            <td><span class="badge b-green">已完整满足</span></td>
+            <td><span class="badge b-amber">未接线（可补丁开）</span></td>
+            <td>自定义 <code>AgentRail</code> 拥有 <code>before_tool_call</code> / <code>after_tool_call</code> / <code>on_tool_exception</code> 完整回调；且 <code>agent-core@ae17e7ce5</code> 修复了嵌套工具失败透传。</td>
+          </tr>
+          <tr>
+            <td><strong>6. 扩展包动态挂 Skill 目录 / 子 Agent</strong></td>
+            <td><span class="badge b-red">当时不存在</span></td>
+            <td><span class="badge b-green">已满足</span></td>
+            <td><span class="badge b-red">刻意关闭</span></td>
+            <td>新增 <code>skill.register</code>（<code>86cec350a</code> + <code>6e5eb23a12</code>，12-23）与 <code>subagent.register/dispose</code>（<code>3da2c7dcc</code> + <code>ac1c8b1bcb</code>，12-15）；<code>minimal/spec.py</code> 仍写死禁用。</td>
+          </tr>
+          <tr>
+            <td><strong>7. <code>minimal</code> 文件工具 &amp; Bash 后台通知</strong></td>
+            <td><span class="badge b-amber">仅 3 工具</span></td>
+            <td>—</td>
+            <td><span class="badge b-amber">仅普通 normal 新增</span></td>
+            <td><code>workswarm@5f891ad7a4</code> 给非 eval 的 <code>normal</code> 增加 <code>edit_file/write_file/glob/grep</code>，<strong>但 <code>is_eval_mode()</code> 下仍锁定仅 <code>bash + read_file</code></strong>；<code>agent-core@2fbb253c6</code> 为 Bash 补上后台完成通知。</td>
+          </tr>
+          <tr>
+            <td><strong>8. 产品/可观测扩展能力（辅助类）</strong></td>
+            <td><span class="badge b-slate">未提供</span></td>
+            <td><span class="badge b-green">已新增</span></td>
+            <td><span class="badge b-blue">部分共享</span></td>
+            <td>新增 <code>chat.params</code> + <code>ops.request.params</code>（自定义业务请求参数）、<code>session.measure</code>、<code>session.tags</code>、<code>ops.group</code>、<code>telemetry.log/mark</code> 接总线等（不直接改变 Agent 决策边界）。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout warn" style="margin-bottom:0;">
+      <strong>为什么 12-24 升级后 <code>minimal</code> 仍然吃不到 <code>rail.register</code> 红利？（源码两把锁）</strong><br/>
+      1）<code>openjiuwen/harness/deep_agent.py:2094</code> 要求同时满足 <code>self._extension_bus is not None</code> 且 <code>rail_registration_mode == "event"</code>（默认 <code>"legacy"</code>）；<br/>
+      2）<code>jiuwenswarm/server/runtime/agent_adapter/rail_registration.py</code> 只接了 <code>work/code/team</code>，且显式写了 <code>if effective_eval: return None</code>；<code>rail_register.py</code> 的 <code>_VALID_PROFILES</code> 白名单也未包含 <code>minimal/normal</code>。<br/>
+      <strong>好消息：</strong>FlashRSI 本身已维护 <code>minimal-runtime.patch</code>（已解决第一把锁 <code>extension_bus</code>），升级上游后只需在补丁里补上 <code>rail_registration_mode="event"</code> 与 <code>rail_registration_meta</code>（约 10 行改动），即可立刻把 <code>rail.register</code> 开放给 <code>minimal</code> 演化！
+    </div>
+  </section>
+
+  <!-- 第 4 章 -->
+  <section id="sec4" class="card">
+    <div class="section-head">
+      <h2><span class="sec-num">4</span>哪些是即使升级到最新代码（12-24）也依然无法满足的</h2>
+      <span class="section-tag">对照 12-24 最新版《OpenJiuwen 扩展 API 索引》与源码硬边界</span>
+    </div>
+
+    <p style="margin-top:0;color:var(--muted);">
+      即使把两个仓库全部升级到今天最新的 <code>upstream/develop</code> 并且给 <code>minimal</code> 接通了 <code>rail.register</code>，以下 <strong>6 类能力</strong> 仍然无法通过系统插件实现，可分为“官方仍在规划中的待定义接口”和“架构安全护栏刻意锁死的硬边界”两类：
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:20%">仍无法满足的能力</th>
+            <th style="width:14%">限制性质</th>
+            <th style="width:36%">12-24 最新源码 / 官方 API 索引实况</th>
+            <th style="width:30%">对 Meta-Harness 演化的实际影响</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. 修改模型推理超参 &amp; 动态路由切模型</strong></td>
+            <td><span class="badge b-red">无任何接口</span></td>
+            <td><code>temperature</code>、<code>max_tokens</code>、<code>reasoning_effort</code> 与模型选择均锁死在 <code>ModelSpec / RunConfig</code>；新增的 <code>chat.params</code> 只是前端/网关自定义业务参数，不改 LLM 推理超参。</td>
+            <td>无法在长考题上动态压低思考预算，也无法做“简单步骤切快模型、复杂步骤切强模型”的动态路由。</td>
+          </tr>
+          <tr>
+            <td><strong>2. 插件独立调用辅助 LLM（<code>model.*</code>）</strong></td>
+            <td><span class="badge b-purple">官方标「待定义」</span></td>
+            <td>最新版《8. API 索引快查》中，<code>model.complete</code>、<code>model.fork</code>、<code>model.classify</code> 的事件与 Ops 仍全部标注为<strong>「待定义」</strong>。</td>
+            <td>无法在插件内做“旁路 LLM 裁判 / 独立摘要压缩 / 意图分类器”（DSH 侧同理需借主循环或自建客户端）。</td>
+          </tr>
+          <tr>
+            <td><strong>3. 覆写内置工具 Schema 与描述</strong></td>
+            <td><span class="badge b-purple">官方标「待定义」</span></td>
+            <td><code>tool.describe</code>、<code>tool.list</code> 仍标注为<strong>「待定义」</strong>；内置工具（如 <code>bash</code> / <code>read_file</code>）的参数 Schema 与描述无法通过事件改写。</td>
+            <td>无法靠微调内置工具 Schema/description 引导模型（只能把补充说明放进 System Prompt，增加指令分散度）。</td>
+          </tr>
+          <tr>
+            <td><strong>4. <code>session.compact</code> 生产真实压缩链</strong></td>
+            <td><span class="badge b-red">上游刻意未集成</span></td>
+            <td><code>S_15_session-compact.md</code> / <code>service.py:83</code> 明确记录：生产环境不绑定原生压缩引擎，调用 <code>ops.session.compact</code> 必抛 <code>COMPACT_NOT_INTEGRATED</code>；<code>ContextProcessorRail</code> 内部未埋扩展事件。</td>
+            <td>插件无法通过标准事件接管或微调宿主原生自动压缩算法（只能绕道在自定义 <code>AgentRail.before_model_call</code> 里自己改 <code>model_context</code>）。</td>
+          </tr>
+          <tr>
+            <td><strong>5. 修改 / 删除 / 替换宿主内置 Rail</strong></td>
+            <td><span class="badge b-slate">安全护栏硬约束</span></td>
+            <td><code>rail_register.py</code> 对所有既有宿主 Rail 标记 <code>protected=True</code>，包装 <code>_ReadOnlyRailProxy</code> 并做属性快照校验（<code>INV-01</code> / <code>R-RISK-03</code>），任何删改、重排或原地篡改都会触发回滚。</td>
+            <td>只能“新增”外挂 Rail，无法替换或调参宿主已挂载的 <code>ContextProcessorRail</code> / <code>MinimalAttachments</code> 内部策略。</td>
+          </tr>
+          <tr>
+            <td><strong>6. 独立受控子进程（<code>process.*</code>）、运行中强杀命令、配置改写</strong></td>
+            <td><span class="badge b-purple">待定义 / 架构边界</span></td>
+            <td><code>process.run</code>、<code>process.spawn</code>、<code>config.set</code>、<code>skill.prompt</code> 在最新索引中仍标注为<strong>「待定义」</strong>；且 <code>tool.check</code> 刻意不暴露 <code>arguments</code>，工具执行中也无中途取消句柄。</td>
+            <td>无法在命令卡死中途主动杀进程（只能靠 <code>tool.call</code> 执行前把 <code>timeout</code> 改小来做预防）；插件跑脚本只能借道 <code>ops.tool.call("bash", ...)</code>。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 第 5 章 -->
+  <section id="sec5" class="card">
+    <div class="section-head">
+      <h2><span class="sec-num">5</span>面向下一轮 FlashRSI 演化的落地改进建议</h2>
+      <span class="section-tag">按投入产出比排序（最小改动释放最大演化空间）</span>
+    </div>
+
+    <div class="roadmap">
+      <div class="step-card">
+        <span class="prio badge b-red">P0 · 立刻做（收益最大）</span>
+        <h4>升级上游 + 补丁接通 <code>rail.register</code></h4>
+        <p>将 FlashRSI 锁定的 WorkSwarm/agent-core 升级至 <code>12-24</code> 版本，并在 <code>minimal-runtime.patch</code> 中补齐约 10 行开关：</p>
+        <ul>
+          <li><code>build_minimal_spec</code> 打开 <code>rail_registration_mode="event"</code></li>
+          <li>传入合法 <code>rail_registration_meta</code>（如 <code>profile="code"</code> 或扩展白名单支持 <code>minimal</code>）</li>
+          <li>一次解锁 <strong>自检续跑 + Steering 止损 + 强停 + 上下文重建</strong> 4 大能力</li>
+        </ul>
+      </div>
+
+      <div class="step-card">
+        <span class="prio badge b-amber">P1 · 同步修（清除第 2 章全部假缺口）</span>
+        <h4>升级 Worker Skill + 修复轨迹观测盲区</h4>
+        <p>解决“插件系统已满足但 Worker 不敢用/误判”的阻塞：</p>
+        <ul>
+          <li>在 <code>workswarm-system-plugin-map</code> 中增加 <strong>6 个 10 行级最小范例</strong>（<code>tool.call</code> 改参数与计时、<code>ops.tool.register</code>、<code>ops.tool.call</code>、<code>rail.register</code>）</li>
+          <li>明确标注 <code>minimal</code> 哪些事件生效、哪些是“待定义”避坑表</li>
+          <li>在 <code>_trajectory_db.py</code> 中同步记录 <code>tool.call</code> 改写后的模型侧文本，消除观测盲区</li>
+        </ul>
+      </div>
+
+      <div class="step-card">
+        <span class="prio badge b-blue">P2 · 向上游提需求（长期补全）</span>
+        <h4>推动上游优先补齐 3 个高价值缺口</h4>
+        <p>针对第 4 章最新版仍无解的缺口，按对 Agent 效果贡献排优先级向 WorkSwarm 上游提需求：</p>
+        <ul>
+          <li><strong>1) <code>session.compact</code> 生产绑定</strong>：允许插件接管/定制上下文压缩触发与保留策略</li>
+          <li><strong>2) <code>tool.describe</code></strong>：开放微调内置工具描述与参数提示</li>
+          <li><strong>3) <code>model.fork / complete</code> 或推理预算控制</strong>：支持旁路校验与思考时长调节</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    报告生成时间：2026-12-24 · 审计依据：FlashRSI 全部 24 组 WorkSwarm 历史实验轨迹 + <code>workswarm</code> (<code>1d342981dd</code> vs <code>76c8f20e94</code>) + <code>agent-core</code> (<code>e892fbb18</code> vs <code>071b19c86</code>) 只读源码核对
+  </footer>
+</main>
+</body>
+</html>

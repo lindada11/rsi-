@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "required": [
+    "schema_version",
+    "lessons"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "autosaddler-meta-are-reflection/v1"
+    },
+    "lessons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "scope",
+          "statement",
+          "evidence_case_ids"
+        ],
+        "properties": {
+          "scope": {
+            "type": "string",
+            "minLength": 1
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_case_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

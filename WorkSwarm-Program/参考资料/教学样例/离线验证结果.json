@@ -1,0 +1,91 @@
+{
+  "verification_scope": "teaching evaluator + production leaf helpers + extracted original FlatPuct classes; not a full engine/model run",
+  "permutation": [
+    4,
+    1,
+    5,
+    2,
+    0,
+    3,
+    7,
+    6
+  ],
+  "rollout_check_case_ids": [
+    4
+  ],
+  "gate_case_ids": [
+    5,
+    2,
+    0,
+    3
+  ],
+  "test_case_ids": [
+    7,
+    6
+  ],
+  "evaluation_results": {
+    "seed": {
+      "valid": true,
+      "metrics": {
+        "pass_rate": 0.5
+      },
+      "error": "case 2: expected 'alpha beta', got 'alpha   beta'\ncase 3: expected 'alpha beta', got 'alpha\\tbeta'"
+    },
+    "candidate1": {
+      "valid": true,
+      "metrics": {
+        "pass_rate": 0.75
+      },
+      "error": "case 3: expected 'alpha beta', got 'alpha\\tbeta'"
+    },
+    "candidate2": {
+      "valid": true,
+      "metrics": {
+        "pass_rate": 0.5
+      },
+      "error": "case 5: expected '', got None\ncase 2: expected 'alpha beta', got 'alpha   beta'"
+    },
+    "candidate1_test": {
+      "valid": true,
+      "metrics": {
+        "pass_rate": 0.5
+      },
+      "error": "case 6: expected 'alpha beta', got 'alpha\\nbeta'"
+    },
+    "broken_rollout": {
+      "valid": true,
+      "metrics": {
+        "pass_rate": 0.0
+      },
+      "error": "case 4: Traceback (most recent call last):\n  File \"/private/var/folders/jr/lgzn7d6s6ds3w2vg73w7x9740000gn/T/workswarm-program-teaching-13z1vhv0/evaluate.py\", line 37, in main\n    actual = module.normalize(text)\n             ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/var/folders/jr/lgzn7d6s6ds3w2vg73w7x9740000gn/T/workswarm-program-teaching-13z1vhv0/candidate.py\", line 3, in normalize\n    return \" \".join(part for part in text.split(\" \") if token)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/var/folders/jr/lgzn7d6s6ds3w2vg73w7x9740000gn/T/workswarm-program-teaching-13z1vhv0/candidate.py\", line 3, in <genexpr>\n    return \" \".join(part for part in text.split(\" \") if token)\n                                                        ^^^^^\nNameError: name 'token' is not defined. Did you mean: 'open'? Or did you forget to import 'token'\n"
+    },
+    "damaged_seed_gate": {
+      "valid": true,
+      "metrics": {
+        "pass_rate": 0.0
+      },
+      "error": "case 5: expected '', got None\ncase 2: expected 'alpha beta', got None\ncase 0: expected 'alpha', got None\ncase 3: expected 'alpha beta', got None"
+    },
+    "unimportable_gate": {
+      "valid": true,
+      "metrics": {
+        "pass_rate": 0.0
+      },
+      "error": "Traceback (most recent call last):\n  File \"/private/var/folders/jr/lgzn7d6s6ds3w2vg73w7x9740000gn/T/workswarm-program-teaching-t1ckuj_i/evaluate.py\", line 30, in main\n    spec.loader.exec_module(module)\n  File \"<frozen importlib._bootstrap_external>\", line 999, in exec_module\n  File \"<frozen importlib._bootstrap>\", line 488, in _call_with_frames_removed\n  File \"/private/var/folders/jr/lgzn7d6s6ds3w2vg73w7x9740000gn/T/workswarm-program-teaching-t1ckuj_i/candidate.py\", line 1, in <module>\n    raise RuntimeError(\"teaching import failure\")\nRuntimeError: teaching import failure\n\ncase 5: Traceback (most recent call last):\n  File \"/private/var/folders/jr/lgzn7d6s6ds3w2vg73w7x9740000gn/T/workswarm-program-teaching-t1ckuj_i/evaluate.py\", line 37, in main\n    actual = module.normalize(text)\n             ^^^^^^^^^^^^^^^^\nAttributeError: module 'teaching_candidate' has no attribute 'normalize'\n\ncase 2: Traceback (most recent call last):\n  File \"/private/var/folders/jr/lgzn7d6s6ds3w2vg73w7x9740000gn/T/workswarm-program-teaching-t1ckuj_i/evaluate.py\", line 37, in main\n    actual = module.normalize(text)\n             ^^^^^^^^^^^^^^^^\nAttributeError: module 'teaching_candidate' has no attribute 'normalize'\n\ncase 0: Traceback (most recent call last):\n  File \"/private/var/folders/jr/lgzn7d6s6ds3w2vg73w7x9740000gn/T/workswarm-program-teaching-t1ckuj_i/evaluate.py\", line 37, in main\n    actual = module.normalize(text)\n             ^^^^^^^^^^^^^^^^\nAttributeError: module 'teaching_candidate' has no attribute 'normalize'\n\ncase 3: Traceback (most recent call last):\n  File \"/private/var/folders/jr/lgzn7d6s6ds3w2vg73w7x9740000gn/T/workswarm-program-teaching-t1ckuj_i/evaluate.py\", line 37, in main\n    actual = module.normalize(text)\n             ^^^^^^^^^^^^^^^^\nAttributeError: module 'teaching_candidate' has no attribute 'normalize'\n"
+    },
+    "repeat_seed_gate": {
+      "valid": true,
+      "metrics": {
+        "pass_rate": 0.5
+      },
+      "error": "case 2: expected 'alpha beta', got 'alpha   beta'\ncase 3: expected 'alpha beta', got 'alpha\\tbeta'"
+    }
+  },
+  "candidate1_normalized_score": 0.75,
+  "puct_after_first_candidate": [
+    0.3535533905932738,
+    1.3535533905932737
+  ],
+  "selected_parent_for_candidate2": 1,
+  "all_assertions_passed": true
+}

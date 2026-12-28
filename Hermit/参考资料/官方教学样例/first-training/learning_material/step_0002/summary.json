@@ -1,0 +1,13 @@
+{
+ "step": 2,
+ "epoch": 1,
+ "adapter_commit": "44bc1f2dd8a9530c27db728185cabf6df4f9256c",
+ "adapter_changed": true,
+ "tasks": [
+  "train-2"
+ ],
+ "mean_score": 1.0,
+ "cost_usd": 0.0,
+ "unknown_cost_tasks": 0,
+ "wall_s": 0
+}

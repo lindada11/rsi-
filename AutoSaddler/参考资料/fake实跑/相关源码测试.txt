@@ -1,0 +1,6 @@
+Environment: PYTHONPATH=<AutoSaddler>/code/src; Python 3.12
+Command: -m pytest -q tests/v2/core/test_engine.py tests/v2/core/test_policies.py tests/v2/plugins/meta_are/test_prompt_pack.py tests/v2/plugins/meta_are/test_evidence.py tests/v2/plugins/meta_are/test_verification.py tests/v2/plugins/meta_are/test_meta_are_evaluator.py
+.........................................                                [100%]
+41 passed in 1.87s
+
+exit_code=0

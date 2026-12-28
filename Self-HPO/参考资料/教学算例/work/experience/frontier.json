@@ -1,0 +1,71 @@
+[
+  {
+    "name": "parent",
+    "n_runs": 1,
+    "per_run": [
+      50.0
+    ],
+    "avg": 50.0,
+    "kept": true
+  },
+  {
+    "name": "c1_a1",
+    "n_runs": 1,
+    "per_run": [
+      100.0
+    ],
+    "avg": 100.0,
+    "kept": true,
+    "anchor": 50.0,
+    "promote_margin": 1.0,
+    "vs_seed": {
+      "seed_only": 0,
+      "cand_only": 1,
+      "mcnemar_p": 1.0
+    },
+    "mechanism": {
+      "act_marker": "ACT-DEMO",
+      "n_acted": 1,
+      "acted": {
+        "n": 1,
+        "cand_resolved": 1,
+        "seed_resolved": 0
+      },
+      "not_acted": {
+        "n": 1,
+        "cand_resolved": 1,
+        "seed_resolved": 1
+      }
+    }
+  },
+  {
+    "name": "c2_a1",
+    "n_runs": 1,
+    "per_run": [
+      50.0
+    ],
+    "avg": 50.0,
+    "kept": false,
+    "anchor": 100.0,
+    "promote_margin": 1.0,
+    "vs_seed": {
+      "seed_only": 1,
+      "cand_only": 1,
+      "mcnemar_p": 1.0
+    },
+    "mechanism": {
+      "act_marker": "ACT-DEMO",
+      "n_acted": 1,
+      "acted": {
+        "n": 1,
+        "cand_resolved": 1,
+        "seed_resolved": 0
+      },
+      "not_acted": {
+        "n": 1,
+        "cand_resolved": 0,
+        "seed_resolved": 1
+      }
+    }
+  }
+]

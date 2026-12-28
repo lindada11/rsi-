@@ -1,0 +1,36 @@
+{
+  "result": {
+    "run_id": "survey-20261019",
+    "selected_candidate_id": "sha256:5d0e7a13ddb80fcc79da12351da558001a94c120b8cf4fc1036327ae1139b4b3",
+    "development_score": 1.0,
+    "iterations": 1
+  },
+  "event_counts": {
+    "RunStarted": 1,
+    "EvaluationStarted": 4,
+    "EvaluationAttemptStarted": 8,
+    "EvaluationAttemptCompleted": 8,
+    "EvaluationCompleted": 4,
+    "BudgetUpdated": 7,
+    "IterationStarted": 1,
+    "BatchSampled": 1,
+    "SessionStarted": 3,
+    "ModelUsageObserved": 3,
+    "SessionCompleted": 3,
+    "CandidateFinalized": 1,
+    "AcceptanceDecided": 1,
+    "DevelopmentGateDecided": 1,
+    "EvolutionRecorded": 1,
+    "DeferredWorkScheduled": 1,
+    "IterationCompleted": 1,
+    "ExtensionStateChanged": 1,
+    "DeferredWorkCompleted": 1,
+    "BestCandidateSelected": 1,
+    "OptimizationCompleted": 1,
+    "RunCompleted": 1
+  },
+  "event_count": 54,
+  "resume_equal": true,
+  "completed_resume_did_not_append_events": true,
+  "validation_scope": "deterministic fake only; no LLM or GAIA2 benchmark execution"
+}

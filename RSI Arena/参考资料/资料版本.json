@@ -1,0 +1,127 @@
+{
+  "retrieved": "2026-10-29",
+  "paper": "https://arxiv.org/html/2610.33624v1",
+  "models": {
+    "RSIAgent-Aspen-Stage1": {
+      "revision": "01d10fb44b0757c83b4cb0589f821212d8fe2126",
+      "files_sha256": {
+        "README.md": "bddb135ed9d0a12127cee2aae70db1542d5a11fb7fc6198a696a7a5663dc50cb",
+        "adapter_config.json": "344d6b1d2ff228000fe9b3b1ceb832869838ebe78512e92079c885be01685f55",
+        "chat_template.jinja": "9fe579a2c222698c7ba22d46e26466362fbe951569a89096c366267f9b82ab92",
+        "generation_config.json": "d54d8122ffffcbf545a437e535d82bf87ebee3cab3f680394de7782e83455a56",
+        "serving_config.json": "3959e884afb9aecc63888c9629db1ea2098e745735f901fabf94988b9790228c",
+        "system_prompt.txt": "9d87574117f9ecda12060375b6397562157ca4352d41f4786cbbc60e3e8b8dd1",
+        "training_evidence.json": "491e428c40abe3a4e065bac574be1c557e75c62a07010d67222e15f06eadbacf"
+      },
+      "file_inventory": [
+        ".gitattributes",
+        "README.md",
+        "adapter_config.json",
+        "adapter_model.safetensors",
+        "chat_template.jinja",
+        "generation_config.json",
+        "serving_config.json",
+        "system_prompt.txt",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "training_evidence.json"
+      ]
+    },
+    "RSIAgent-Aspen-Stage2": {
+      "revision": "ca9dee35a0bd3cf275946032d6407bce10760437",
+      "files_sha256": {
+        "README.md": "f6cfd85e09f85b575ce1bbcad42d178776d70a05528c4c4501085274f0f4a2f6",
+        "adapter_config.json": "0f8208619453ec7e61d1ca4b1aaf68e1bd9a1feac74a60d3a375a5ce01eb2de7",
+        "chat_template.jinja": "9fe579a2c222698c7ba22d46e26466362fbe951569a89096c366267f9b82ab92",
+        "generation_config.json": "d54d8122ffffcbf545a437e535d82bf87ebee3cab3f680394de7782e83455a56",
+        "serving_config.json": "3959e884afb9aecc63888c9629db1ea2098e745735f901fabf94988b9790228c",
+        "system_prompt.txt": "9d87574117f9ecda12060375b6397562157ca4352d41f4786cbbc60e3e8b8dd1",
+        "training_evidence.json": "ac25362bf44cccd5c51d6f84d3c5fd47d729604b1c0ab3fde2dca50294b63a81"
+      },
+      "file_inventory": [
+        ".gitattributes",
+        "README.md",
+        "adapter_config.json",
+        "adapter_model.safetensors",
+        "chat_template.jinja",
+        "generation_config.json",
+        "serving_config.json",
+        "system_prompt.txt",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "training_evidence.json"
+      ]
+    },
+    "RSIAgent-Delta-Stage2": {
+      "revision": "6d4c629f483d43634f1f6d496ef0574a0ec9ad40",
+      "files_sha256": {
+        "README.md": "89ce5490a659ca71a4770fd2d5916fcda204854341c558839fac6c6e7386ece8",
+        "chat_template.jinja": "07cc6f06b52ee23dfe1902a6f1d551bdc74310f6e69c7760a8e596a17a778f38",
+        "generation_config.json": "afff0d3dde4eb6c6e57a19e4f999d8a1d89d7978e53719d57bd5108514f2e27b",
+        "serving_config.json": "30ca5b16b25e1c44511c07cd0e9057f7e43a5d1546b86ffad1865b4e30d4c082",
+        "system_prompt.txt": "c31764c2bbd6bb7bfcb9dc63f288e9f1bf6e01dc86b8e4ad873407a006e461c4",
+        "training_evidence.json": "4f4ff518667467d4c42531300cdebe9d5460e73fe8d86f9451cbc7599c29ab5e"
+      },
+      "file_inventory": [
+        ".gitattributes",
+        "README.md",
+        "bias.md",
+        "chat_template.jinja",
+        "config.json",
+        "explainability.md",
+        "generation_config.json",
+        "model-00001-of-00016.safetensors",
+        "model-00002-of-00016.safetensors",
+        "model-00003-of-00016.safetensors",
+        "model-00004-of-00016.safetensors",
+        "model-00005-of-00016.safetensors",
+        "model-00006-of-00016.safetensors",
+        "model-00007-of-00016.safetensors",
+        "model-00008-of-00016.safetensors",
+        "model-00009-of-00016.safetensors",
+        "model-00010-of-00016.safetensors",
+        "model-00011-of-00016.safetensors",
+        "model-00012-of-00016.safetensors",
+        "model-00013-of-00016.safetensors",
+        "model-00014-of-00016.safetensors",
+        "model-00015-of-00016.safetensors",
+        "model-00016-of-00016.safetensors",
+        "model.safetensors.index.json",
+        "privacy.md",
+        "safety.md",
+        "serving_config.json",
+        "special_tokens_map.json",
+        "system_prompt.txt",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "training_evidence.json"
+      ]
+    },
+    "RSIAgent-Islet-Stage2": {
+      "revision": "1dd1d367d5ca8468218517548a097802b4e5764c",
+      "files_sha256": {
+        "README.md": "2d311b65c33c532f0a259cfe5a821733ecd3b47fdb5309de6990c296547e5793",
+        "adapter_config.json": "5f5f6f6bdc6257856555befd91224070945706a8ba37e1a3298701eb5b418409",
+        "chat_template.jinja": "191a29c54bd01c7f6daca1105af9420395db93e15864a5552c6b20358b851f5b",
+        "generation_config.json": "b8ffe75a24d90042d5d99d4b3fb62b28fd506381d578f869f2ee63b27e0b836e",
+        "serving_config.json": "05f2a755c4c2880c9945276ea04ed84ab1f7b2b14cc3e512ddc55f709f342456",
+        "system_prompt.txt": "85bbe9795f4640143832bc1b35400a66d887f5b9afe28b8bd76e98f87249f250",
+        "training_evidence.json": "2887419737195aa35b9a5bcd321837728f6ee75ef237bdadff39cc52efc5b056"
+      },
+      "file_inventory": [
+        ".gitattributes",
+        "README.md",
+        "adapter_config.json",
+        "adapter_model.safetensors",
+        "chat_template.jinja",
+        "generation_config.json",
+        "serving_config.json",
+        "special_tokens_map.json",
+        "system_prompt.txt",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "training_evidence.json"
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "date": "2026-10-17",
+  "requests": 16,
+  "extra_system_empty": true,
+  "mission_exact_capture": true,
+  "actual_model_calls": 0,
+  "execution_count": 16,
+  "editor_calls": 16,
+  "local_links_checked": 208,
+  "bad_links": [],
+  "amount_and_library_assertions": "passed"
+}

@@ -1,0 +1,22 @@
+{#- ChatML chat template for the SFT of
+    nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16.
+    Renders <|im_start|>{role}\n{content}<|im_end|>\n for every turn, byte for
+    byte the same strings as scripts/chat_format.py, which is what produced the
+    training data and what every evaluation used.
+    It uses only standard jinja2 syntax, tests and filters (no raise_exception
+    and no other environment-specific global), so it compiles in a bare jinja2
+    environment as well as in the sandboxed environment transformers builds.
+    add_generation_prompt=True appends "<|im_start|>assistant\n". -#}
+{%- if messages is defined -%}
+{%- for message in messages -%}
+{%- set content = (message['content'] if message['content'] else '') | string -%}
+{%- if message['role'] in ['system', 'user', 'assistant', 'tool'] -%}
+{{- '<|im_start|>' + message['role'] + '\n' + content + '<|im_end|>\n' -}}
+{%- else -%}
+{{- '<|im_start|>user\n' + content + '<|im_end|>\n' -}}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+{%- if add_generation_prompt -%}
+{{- '<|im_start|>assistant\n' -}}
+{%- endif -%}

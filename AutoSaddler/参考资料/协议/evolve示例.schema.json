@@ -1,0 +1,43 @@
+{
+  "type": "object",
+  "required": [
+    "schema_version",
+    "parent_ids",
+    "component_sources",
+    "rationale"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "autosaddler-meta-are-evolution/v1"
+    },
+    "parent_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "sha256:parent-a",
+          "sha256:parent-b"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "component_sources": {
+      "type": "object",
+      "properties": {
+        "hook.json": {
+          "type": "string",
+          "enum": [
+            "sha256:parent-b"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

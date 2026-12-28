@@ -1,0 +1,1922 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlashRSI｜WorkSwarm 与 DeepSeek Harness 接入说明及四路演化泛化实验报告（1218）</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #fbf8f1; --ink: #1b2925; --muted: #4b5d54; --rule: #d8dacf;
+  --teal: #126b5e; --rust: #9a482e; --blue: #48638e; --amber: #a86c1f; --purple: #6a528c;
+  --white: #fffefa; --dark: #1d352c;
+  --serif: "Iowan Old Style","Songti SC","Noto Serif CJK SC",Georgia,serif;
+  --body: "PingFang SC","Microsoft YaHei",sans-serif;
+  --mono: "SFMono-Regular",Consolas,monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.66 var(--body); }
+a { color: var(--teal); text-underline-offset: 3px; }
+a:hover { color: var(--rust); }
+p { margin: 0 0 .85em; }
+h1,h2,h3,h4 { margin: 0; }
+ul,ol { margin: 0 0 .85em; padding-left: 1.25em; }
+li { margin-bottom: .35em; }
+code { font: .85em var(--mono); background: #f0f2e9; padding: 1px 4px; border-radius: 3px; }
+pre { margin: 8px 0 10px; padding: 10px 12px; background: #f4f5ee; border: 1px solid var(--rule); border-radius: 4px; overflow: auto; font: 12px/1.55 var(--mono); color: var(--ink); }
+pre code { background: none; padding: 0; font-size: inherit; }
+
+.shell { width: min(1200px, calc(100% - 64px)); margin-inline: auto; }
+.mast { background: var(--dark); color: #fff9ec; }
+.top { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid #ffffff38; }
+.wordmark { font: 700 24px/1 var(--serif); }
+.top nav { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.top a { color: #daeadc; font-size: 13px; text-decoration: none; }
+.top a:hover { color: #fff9ec; text-decoration: underline; }
+.hero { padding: 30px 0 24px; }
+.kicker { color: #a9d7c9; font: 700 12px/1.5 var(--mono); letter-spacing: .09em; margin-bottom: .5rem; text-transform: uppercase; }
+h1 { font: 750 clamp(26px, 3.8vw, 42px)/1.18 var(--serif); letter-spacing: -.03em; }
+.intro { max-width: 940px; color: #d9e8df; margin: .8rem 0 0; }
+
+.chapter { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
+.exp-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: .55rem; }
+h2 { font: 700 clamp(22px, 2.5vw, 30px)/1.22 var(--serif); letter-spacing: -.025em; }
+.subchapter { margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--rule); }
+.subchapter > h3 { font: 700 18px/1.3 var(--serif); color: var(--dark); margin-bottom: .55rem; }
+.copy { max-width: 1000px; color: var(--muted); }
+
+.badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font: 700 11.5px/1.5 var(--mono); background: #e7ede8; color: var(--teal); vertical-align: middle; }
+.badge-best { background: #f6e7e1; color: var(--rust); }
+.badge-blue { background: #e6ecf4; color: var(--blue); }
+.badge-amber { background: #f5ecdc; color: var(--amber); }
+.badge-purple { background: #f0ebf7; color: var(--purple); }
+
+/* KPI Strip */
+.kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-top: 14px; }
+.kpi { border: 1px solid var(--rule); border-top: 3px solid var(--dark); border-radius: 4px; background: var(--white); padding: 11px 14px; }
+.kpi.kpi-blue { border-top-color: var(--blue); }
+.kpi.kpi-teal { border-top-color: var(--teal); }
+.kpi.kpi-rust { border-top-color: var(--rust); }
+.kpi.kpi-purple { border-top-color: var(--purple); }
+.kpi small { display: block; color: var(--muted); font-size: 11px; font-weight: 700; margin-bottom: 3px; }
+.kpi strong { font: 700 21px/1.2 var(--mono); color: var(--dark); }
+.kpi.kpi-blue strong { color: var(--blue); }
+.kpi.kpi-teal strong { color: var(--teal); }
+.kpi.kpi-rust strong { color: var(--rust); }
+.kpi.kpi-purple strong { color: var(--purple); }
+.kpi span { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+
+/* 每实验双图布局：左训练曲线，右测试集提升柱状图 */
+.dual-charts { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; margin-top: 14px; }
+.chart-card {
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--dark);
+  border-radius: 4px;
+  padding: 15px 16px 12px;
+  background: var(--white);
+  min-width: 0;
+}
+.chart-card.tone-blue { border-top-color: var(--blue); }
+.chart-card.tone-rust { border-top-color: var(--rust); }
+.chart-card.tone-teal { border-top-color: var(--teal); }
+.chart-card.tone-purple { border-top-color: var(--purple); }
+.chart-card h3 { font: 700 16px/1.3 var(--serif); color: var(--dark); margin-bottom: 3px; }
+.chart-sub { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.exp-canvas { display: block; width: 100%; height: 265px; }
+
+/* 元信息条 */
+.meta-bar { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 10px 14px; margin-top: 12px; background: #f2f4ec; border: 1px solid #dce1d4; border-radius: 4px; font-size: 12.5px; color: var(--muted); }
+.meta-bar strong { color: var(--ink); }
+
+/* 表格 */
+.table-wrap { overflow: auto; margin: 10px 0 14px; border: 1px solid var(--rule); border-radius: 4px; background: var(--white); }
+table { width: 100%; border-collapse: collapse; font-size: 12.3px; }
+th,td { padding: 7px 9px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+thead th { background: #eaeee5; color: var(--muted); font-weight: 700; white-space: nowrap; }
+tbody th { font-weight: 600; }
+.table-wrap tbody tr:last-child > * { border-bottom: 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pass-tag { color: var(--teal); font-weight: 700; }
+.fail-tag { color: var(--rust); font-weight: 700; }
+.blue-tag { color: var(--blue); font-weight: 700; }
+.purple-tag { color: var(--purple); font-weight: 700; }
+.chosen { color: var(--rust); font-weight: 700; }
+
+/* 错题类型标签 */
+.err-pill { display: inline-block; padding: 1px 6px; border-radius: 3px; font: 700 11px/1.45 var(--mono); white-space: nowrap; }
+.pill-to { background: #fbf4e4; color: var(--amber); border: 1px solid #ecd9b0; }
+.pill-mt { background: #f3effa; color: var(--purple); border: 1px solid #dcd1ef; }
+.pill-logic { background: #faece7; color: var(--rust); border: 1px solid #ebd0c5; }
+.pill-fmt { background: #e8eef6; color: var(--blue); border: 1px solid #cdd9ea; }
+.pill-env { background: #ecefe9; color: #526158; border: 1px solid #cfd6cc; }
+
+/* 矩阵 */
+.matrix-table td.cell, .matrix-table th.cell { text-align: center; font-family: var(--mono); font-size: 11.5px; padding: 5px 6px; white-space: nowrap; }
+.m-pass { color: var(--teal); font-weight: 700; background: #eef6f2; }
+.m-fail { color: #7f8a82; }
+.m-to { color: var(--amber); font-weight: 700; background: #fbf4e4; }
+.m-mt { color: var(--purple); font-weight: 700; background: #f3effa; }
+.m-err { color: var(--rust); font-weight: 700; background: #faece7; }
+.m-sep { border-left: 2px solid var(--rule); }
+.m-best-col { background: #f8f5ec; }
+.m-diff-row { background: #fffdf6; }
+
+/* Callout & Cards */
+.callout { margin-top: 12px; padding: 12px 15px; border-left: 4px solid var(--teal); border-top: 1px solid var(--rule); border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--white); border-radius: 3px; }
+.callout-rust { border-left-color: var(--rust); }
+.callout-blue { border-left-color: var(--blue); }
+.callout-purple { border-left-color: var(--purple); }
+.callout h4 { font-size: 14.5px; margin-bottom: 4px; }
+.callout p, .callout li { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.callout p:last-child { margin-bottom: 0; }
+
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; margin-top: 14px; }
+.box { padding: 14px 16px; border: 1px solid var(--rule); background: var(--white); border-radius: 4px; }
+.box h4 { font-size: 15px; margin-bottom: 6px; color: var(--dark); }
+.box p, .box li { font-size: 13px; color: var(--muted); }
+.box strong { color: var(--ink); }
+
+.cache-bar-wrap { display: flex; align-items: center; gap: 8px; }
+.cache-bar-bg { flex: 1; height: 9px; background: #ecefe6; border-radius: 3px; overflow: hidden; min-width: 68px; }
+.cache-bar-fill { height: 100%; border-radius: 3px; }
+
+details summary { cursor: pointer; color: var(--teal); font-size: 13px; font-weight: 700; }
+details[open] > summary { margin-bottom: 8px; }
+.part-banner {
+  margin-top: 26px;
+  padding: 10px 14px;
+  background: #eaeee5;
+  border-left: 4px solid var(--dark);
+  border-radius: 3px;
+  font: 700 13px/1.4 var(--mono);
+  letter-spacing: .06em;
+  color: var(--dark);
+}
+.skill-fold {
+  margin-top: 12px;
+  padding: 12px 15px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--white);
+}
+.skill-fold pre {
+  max-height: 520px;
+  margin-top: 10px;
+}
+.zh-note {
+  color: var(--teal);
+  font-family: var(--body);
+  font-weight: 600;
+}
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; margin-top: 14px; }
+
+/* 四方案分框对比（2×2 卡片）+ 专属闭环流程图 */
+.cmp-4 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; margin-top: 14px; align-items: stretch; }
+.cmp-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-top: 4px solid var(--dark);
+  border-radius: 5px;
+  background: var(--white);
+  min-width: 0;
+}
+.cmp-col.tone-rust { border-top-color: var(--rust); }
+.cmp-col.tone-teal { border-top-color: var(--teal); }
+.cmp-col.tone-blue { border-top-color: var(--blue); }
+.cmp-col.tone-purple { border-top-color: var(--purple); }
+.cmp-col-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.cmp-col-head h4 { font: 700 16px/1.3 var(--serif); color: var(--dark); margin-bottom: 3px; }
+.cmp-col-head small { display: block; font-size: 11.5px; color: var(--muted); }
+.cmp-point {
+  padding: 9px 11px;
+  border: 1px solid #dfe3d8;
+  border-left: 3px solid #b5beb6;
+  border-radius: 4px;
+  background: #faf9f3;
+}
+.cmp-col.tone-rust .cmp-point { border-left-color: #c9866e; }
+.cmp-col.tone-teal .cmp-point { border-left-color: #5ca294; }
+.cmp-col.tone-blue .cmp-point { border-left-color: #7c96bd; }
+.cmp-col.tone-purple .cmp-point { border-left-color: #9c86bb; }
+.cmp-point .pt-label {
+  display: block;
+  font: 700 11px/1.4 var(--mono);
+  letter-spacing: .04em;
+  color: var(--dark);
+  margin-bottom: 3px;
+}
+.cmp-point p { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.cmp-point strong { color: var(--ink); }
+.cmp-flow {
+  margin-top: auto;
+  padding: 10px 10px 6px;
+  border: 1px dashed #c8cfc4;
+  border-radius: 4px;
+  background: #fffefa;
+}
+.cmp-flow-title {
+  font: 700 11.5px/1.4 var(--mono);
+  color: var(--dark);
+  text-align: center;
+  margin-bottom: 6px;
+}
+.cmp-flow svg { display: block; width: 100%; height: auto; }
+
+footer { padding: 18px 0 30px; color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+
+@media (max-width: 980px) {
+  .shell { width: calc(100% - 36px); }
+  .dual-charts, .grid-2, .grid-3, .cmp-4 { grid-template-columns: 1fr; }
+  .kpi-strip { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .kpi-strip { grid-template-columns: 1fr; }
+  .exp-canvas { height: 235px; }
+}
+@media print {
+  .shell { width: 100%; }
+  .mast { background: white; color: black; }
+  .hero .intro, .hero .kicker { color: #232323; }
+  .top { display: none; }
+  .chart-card, .box, .callout { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+
+<header class="mast"><div class="shell">
+  <div class="top">
+    <div class="wordmark">FlashRSI</div>
+    <nav aria-label="报告目录">
+      <a href="#part-1">第一部分：接入说明</a>
+      <a href="#part-2">第二部分：实验总览</a>
+      <a href="#exp-1">实验一 (WS 90%)</a>
+      <a href="#exp-2">实验二 (WS 95%)</a>
+      <a href="#exp-3">实验三 (MiniAgent)</a>
+      <a href="#exp-4">实验四 (DSH 极简)</a>
+      <a href="#sec-compare">30 题矩阵与遥测</a>
+      <a href="WorkSwarm%E5%AE%9E%E9%AA%8C%E6%8A%A5%E5%91%8A1216.html">1216 报告</a>
+    </nav>
+  </div>
+  <div class="hero">
+    <p class="kicker">META-HARNESS / TERMINAL-BENCH 2.0 · INTEGRATION &amp; EVALUATION · 2026-12-15 – 2026-12-18</p>
+    <h1>WorkSwarm 与 DeepSeek Harness 接入 FlashRSI 说明及四路演化泛化实验报告</h1>
+    <p class="intro">本报告分为两部分：<strong>第一部分</strong>说明 WorkSwarm 与 DeepSeek Harness（<code>dsh</code>）极简模式接入 FlashRSI 所采用的运行模式与插件导航 Skill，并与<strong>官方 Meta-Harness（Claude Code）</strong>及 <strong>MiniAgent</strong> 做四路分框对照与闭环流程图对比（三份完整 <code>SKILL.md</code> 原文均可折叠展开）；<strong>第二部分</strong>按四大独立实验展示 5-step 训练曲线、30 题 Held-Out 测试集对比柱状图、环境失败分析以及 30 题全量矩阵（同步给出 28 题纯净子集同口径对照）。</p>
+  </div>
+</div></header>
+
+<main class="shell">
+
+<!-- ===================================================================== -->
+<!-- 第一部分：WorkSwarm 接入 FlashRSI 说明                                 -->
+<!-- ===================================================================== -->
+<div class="part-banner" id="part-1">PART 1 · 第一部分：WorkSwarm 与 DeepSeek Harness 接入 FlashRSI 说明</div>
+<section class="chapter" style="padding-top:20px;">
+  <h2>一、WorkSwarm 接入模式与插件导航 Skill</h2>
+  <p class="copy">FlashRSI 不修改 WorkSwarm 主干源码（版本锁定 <code>develop-1d342981dd</code>），而是直接基于 WorkSwarm 原生 <code>system_plugin</code> 系统插件机制接入：将可演化边界限定在 <code>plugin/</code> 目录（<code>manifest.json</code> + <code>extension.py</code> + 辅助提示文件），通过标准事件钩子（<code>prompt.section</code>、<code>prompt.context</code>、<code>turn.step</code>、<code>tool.call</code> 等）在运行时干预 Agent 行为。</p>
+
+  <div class="grid-2">
+    <div class="box" style="border-top:3px solid var(--blue);">
+      <h4>一、所用 WorkSwarm 模式</h4>
+      <ul>
+        <li><strong>被测 / 被演化目标（Target Agent）</strong>：统一采用 WorkSwarm <strong><code>minimal</code> 模式</strong>。该模式只保留极简系统提示与 <code>bash</code> / <code>read_file</code> 核心工具，去掉面向交互式桌面产品的冗余 Rail 干扰；每题在 Harbor 隔离容器内打包并激活候选 <code>plugin/</code> ZIP，固定 <code>max_turns = 100</code>，跑完后完整回收原生 OTLP 轨迹（含 Prompt Cache 命中率）与 pytest 得分。</li>
+        <li><strong>演化优化器（Worker，可选切换）</strong>：除默认配置外，已支持切换为 WorkSwarm 原生运行，可选 <strong><code>minimal</code></strong>、<strong><code>agent.code.normal</code></strong> 或 <strong><code>agent.work.normal</code></strong> 模式。运行在宿主机版本对齐的独立虚拟环境中，通过内置 <code>worker_guide</code> 插件注入任务指令并自动关闭交互权限确认弹窗，在沙箱内自主读历史轨迹并修改 <code>plugin/</code>。</li>
+      </ul>
+    </div>
+
+    <div class="box" style="border-top:3px solid var(--teal);">
+      <h4>二、插件开发导航 Skill（<code>workswarm-system-plugin-map</code>）</h4>
+      <ul>
+        <li><strong>定位</strong>：这是一份<strong>只读接口地图与契约索引</strong>，明确“不预设具体改什么机制”，只指明到哪里核验真实 API，避免优化器臆造不存在的事件或字段。</li>
+        <li><strong>四大内容</strong>：① <code>&lt;history&gt;/plugin-references/</code> 下锁定的 <code>workswarm/</code> 与 <code>agent-core/</code> 源码树及 <code>runtime-facts.md</code>；② 官方扩展文档与权威事件/DTO/Ops 定义位置；③ 核验事件在 <code>minimal</code> / <code>deep</code> 模式下是否真的会被宿主触发（防止挂了钩子却永远不执行）；④ FlashRSI 打包与运行硬边界（如 <code>manifest.json</code> 规范、<code>create_extension()</code> 入口、<code>ops.build</code> 不可注册等）。</li>
+        <li><strong>Skill 注册与按需加载方式</strong>：统一将 <code>skills/workswarm-system-plugin-map/SKILL.md</code> 注册进 WorkSwarm 的 <code>SkillManager</code>——在 <code>agent.code.normal</code> 下由原生 <code>SkillUseRail</code> 自动发现，在 <code>minimal</code> 模式下由模型直接通过内置 <strong><code>skill_tool</code></strong> 按需读取完整指南。</li>
+      </ul>
+    </div>
+  </div>
+
+  <details class="skill-fold">
+    <summary>点击展开查看 <code>workswarm-system-plugin-map/SKILL.md</code> 完整原文（附各节中文注释）</summary>
+    <pre><code><span class="zh-note"># 【中文注释 · 头部元数据与总定位】本技能仅作为“接口地图与打包边界索引”，告诉优化器去哪里找真实事件、Ops 与宿主调用点，不预设具体要改什么机制。</span>
+---
+name: workswarm-system-plugin-map
+description: &gt;-
+  Locate WorkSwarm and agent-core system-plugin extension points, event contracts,
+  Ops APIs, runtime wiring, and FlashRSI packaging boundaries inside the staged
+  plugin-references directory without prescribing what to change.
+---
+
+# WorkSwarm System-Plugin Map (FlashRSI Worker Skill)
+
+Use this skill when editing a WorkSwarm AgentServer system plugin under `plugin/`
+with staged reference trees under `&lt;history&gt;/plugin-references/`.
+
+This skill is a navigation and contract map. It explains where to find real
+events, Ops, host triggers, and packaging constraints in the pinned source trees.
+It does not prescribe which events or mechanisms to modify.
+
+<span class="zh-note"># 【中文注释 · 第 1 节：只读参考源码目录布局】&lt;history&gt;/plugin-references/ 为只读参考区（提交快照前会自动移除），先读 README.md 和 runtime-facts.md 核对目标模式、锁定版本与运行环境事实，下面挂有锁定版本的 workswarm/ 与 agent-core/ 源码树。</span>
+## 1. Staged References Layout
+
+`&lt;history&gt;/plugin-references/` is read-only and removed before Snapshot commit.
+Check `&lt;history&gt;/plugin-references/README.md` first for the target mode, pinned
+Git commits, and any active evaluation runtime patches already applied to the
+exported trees, and read `&lt;history&gt;/plugin-references/runtime-facts.md` for
+FlashRSI host runtime settings, trajectory format, host environment variables,
+and mode-specific wiring facts.
+
+Exported trees:
+- `workswarm/`: pinned JiuwenSwarm source tree (with evaluation runtime patches applied).
+- `agent-core/`: pinned openJiuwen Agent Core source tree (with evaluation runtime patches applied).
+- `comparison-agent-core/` (optional): present only if configured.
+
+<span class="zh-note"># 【中文注释 · 第 2 节：去哪查事件、DTO、Ops 以及宿主是否真的触发】要求以源码为准（文档里可能含“待定义”或仅其他模式生效的接口）：① 官方中文 API 速查与完整参考路径；② agent-core 与 workswarm 的权威事件/Ops 定义目录；③ 必须去 interface_minimal.py / interface_deep.py / react_agent.py 确认该事件在目标模式下确实会被触发，避免写死钩子。</span>
+## 2. Where to Find Events, DTOs, and Ops
+
+Always verify names, DTO fields, matchers, and live dispatch against the exported
+source trees; docs may include planned (`待定义`) entries or features wired only
+in other modes.
+
+### Official docs &amp; quick indexes (version-matched in `workswarm/`)
+- Quick API index (events &amp; Ops overview):
+  `workswarm/docs/zh/extension/8.【API文档索引快查】OpenJiuwen 扩展 API 索引.md`
+- Full extension reference:
+  `workswarm/docs/zh/extension/7.【API文档完整版】OpenJiuwen 扩展参考.md`
+- Event handling &amp; Ops usage guides:
+  `workswarm/docs/zh/extension/3.【事件】使用事件响应宿主流程.md`
+  `workswarm/docs/zh/extension/4.【Ops】使用 Ops API.md`
+- Package manifest &amp; entry-point specification:
+  `workswarm/jiuwenswarm/extensions_v2/docs/designs/system-plugin-package-guide.md`
+
+### Authoritative source definitions
+- Core event types, matchers, Input/Output DTOs, and CORE handlers:
+  `agent-core/openjiuwen/core/events/builtins/event_types/`
+- Core Ops implementations (`ops.agent`, `ops.fs`, `ops.mcp`, `ops.package`,
+  `ops.prompt`, `ops.state`, `ops.store`, `ops.tool`):
+  `agent-core/openjiuwen/core/events/builtins/handler_ops/`
+- Core event docs, handler chaining, and registrar:
+  `agent-core/openjiuwen/core/events/docs/`
+  `agent-core/openjiuwen/core/events/event_next.py`
+  `agent-core/openjiuwen/core/extension/runtime.py`
+- Swarm AgentServer events, Ops (`ops.session`, `ops.team`, `ops.ui`), and bus bootstrap:
+  `workswarm/jiuwenswarm/extensions_v2/bootstrap.py`
+  `workswarm/jiuwenswarm/extensions_v2/event_types/`
+  `workswarm/jiuwenswarm/extensions_v2/handler_ops/`
+  `workswarm/jiuwenswarm/extensions_v2/management/registry.py`
+
+### Host call sites (confirm an event actually fires in the target mode)
+Before relying on an event, verify the call site in the active mode's adapter
+and agent loop:
+- `minimal` mode:
+  - Adapter &amp; session assembly: `workswarm/jiuwenswarm/server/runtime/agent_adapter/interface_minimal.py`
+  - Mode spec, base prompt, attachments: `workswarm/jiuwenswarm/agents/harness/minimal/`
+  - Pre-turn context: `workswarm/jiuwenswarm/server/runtime/agent_adapter/prompt_context.py`
+  - Also read `&lt;history&gt;/plugin-references/runtime-facts.md` for `minimal`-mode
+    wiring, event nesting order, and evaluation environment variables.
+- Deep/work/code modes:
+  - Adapter: `workswarm/jiuwenswarm/server/runtime/agent_adapter/interface_deep.py`
+- Agent loop, prompt composition, attachments, and tool execution:
+  - `agent-core/openjiuwen/harness/deep_agent.py`
+  - `agent-core/openjiuwen/core/single_agent/agents/react_agent.py`
+  - `agent-core/openjiuwen/core/single_agent/ability_manager.py`
+  - `agent-core/openjiuwen/core/single_agent/tool_call_events.py`
+  - `agent-core/openjiuwen/harness/prompts/prompt_attachment_manager.py`
+
+<span class="zh-note"># 【中文注释 · 第 3 节：如何复用 WorkSwarm 上游内置插件开发技能】上游内置了面向人类交互开发的 jiuwen-system-plugin-dev 技能，只复用其中事件契约、注册规范、源码检索和示例代码；不要照搬 git clone、CLI 安装、升版本号或 Web 确认弹窗等人工步骤（这些由 FlashRSI 自动处理）。</span>
+## 3. How to Use the Upstream Developer Skill
+
+WorkSwarm ships an upstream developer skill inside `workswarm/` at:
+`workswarm/jiuwenswarm/resources/agent/workspace/skills/workswarm-builtin/references/capabilities/jiuwen-system-plugin-dev/`
+
+Because that upstream skill targets interactive human development (git cloning,
+CLI install, version bumps, web UI confirmation cards), reuse only the parts
+that apply to FlashRSI:
+- `SKILL.md` sections 2–4: event/Ops capability verification, handler registration
+  rules (`USER` layer, `event_next` chaining, input/output contracts, session state
+  isolation), and isolated testing patterns.
+- `references/source-reading.md` section 2: batch symbol search and bounded
+  source reading workflow.
+- `references/example.md`, `references/examples/session-observation.md`, and
+  `assets/package_example/greeting_package/`: concrete handler, batch-input,
+  and package-layout examples.
+
+Do **not** follow the upstream skill's git-clone, CLI `extension install`,
+version-bump/copy-directory, `CAPABILITY_CHOICES.md`, or interactive UI prompt
+steps—FlashRSI handles ZIP packaging, installation, and activation checks.
+
+<span class="zh-note"># 【中文注释 · 第 4 节：FlashRSI 打包与运行时硬边界】① 只改 plugin/ 内文件，不留 logs/ 等残留；② 保留根目录 manifest.json 合法字段与入口模块；③ 禁止符号链接；④ 导出 create_extension() 并实现 register(registrar)；⑤ ops.build 在插件加载前已完成，不能注册监听；⑥ 区分自动触发事件与手动调用的 ops.* 方法。</span>
+## 4. FlashRSI Packaging &amp; Runtime Boundaries
+
+- Edit only files under `plugin/`. Do not leave extra files outside `plugin/`
+  (for example `logs/` created in `cwd` by `openjiuwen` imports).
+- Keep `plugin/manifest.json` at the root of `plugin/` with:
+  - `schemaVersion: 1`, `package_type: "extension"`, `is_bundle` absent or `false`
+  - `package.domain: "agentserver"` and the seed `package.id` / `package.version`
+    (`MAJOR.MINOR.PATCH`)
+  - `extensions`: non-empty list, each with unique `id`, `runtime: "backend"`,
+    and `module` pointing to a `.py` file under `plugin/` (not `__init__.py`,
+    no dotted directory segments).
+- No symlinks or non-regular files inside `plugin/`.
+- The declared backend module exports `create_extension()`, whose object
+  implements `register(registrar)` and registers handlers via
+  `registrar.register_event_handler(...)`.
+- Live host restriction: `ops.build` is finalized before plugin loading, so
+  AgentServer extensions cannot register handlers for `ops.build`.
+- Distinction between automatic events and Ops: an event not automatically
+  triggered by the host in a given mode (such as `tool.register` in `minimal`)
+  may still be invoked via its corresponding `ops.*` method if registered on
+  the live bus and the required runtime binding exists; check the event's CORE
+  handler and `handler_ops` implementation in source.
+
+<span class="zh-note"># 【中文注释 · 第 5 节：本地隔离自检方法】可将参考源码树加入 PYTHONPATH，在 /tmp 下跑轻量导入、DTO 和隔离 ExtensionEventBus 检查（避免在候选目录生成 logs/），用于提前验证语法与逻辑，不等价于完整 AgentServer 调度。</span>
+## 5. Isolated Local Checks
+
+When runtime dependencies are available, you can run lightweight isolated import,
+DTO, and `ExtensionEventBus` checks by adding `&lt;history&gt;/plugin-references/workswarm`
+and `&lt;history&gt;/plugin-references/agent-core` to `PYTHONPATH`:
+- Run Python from a temporary working directory (e.g. `/tmp`) so `openjiuwen`
+  does not create `logs/` inside the candidate checkout.
+- Initialize an isolated bus with `await bus.trigger(Event("ops.build", None))`.
+- Isolated bus checks validate imports, DTOs, and handler logic, not native
+  AgentServer dispatch.</code></pre>
+  </details>
+
+  <div class="subchapter">
+    <h3>二、DeepSeek Harness（<code>dsh</code>）极简模式接入与插件导航 Skill</h3>
+    <p class="copy">参照 WorkSwarm 非侵入式系统插件范式，FlashRSI 将 <strong>DeepSeek Harness（<code>dsh 0.1.0-rc.5</code>）</strong> 锁定为只读上游快照，通过其原生 <strong>Cordis“一切皆插件”</strong> 机制接入：可演化边界限定在 <code>plugin/</code> 目录（<code>manifest.json</code> + ESM 入口 <code>index.mjs</code> + 辅助提示文件），支持自定义钩子并按需组合预装官方轻量插件。</p>
+
+    <div class="grid-2">
+      <div class="box" style="border-top:3px solid var(--purple);">
+        <h4>1. 所用 DeepSeek Harness 极简模式</h4>
+        <ul>
+          <li><strong>被测 / 被演化目标（Target Agent）</strong>：基于官方独立无人值守极简组合 <code>examples/jsonrpc-agent/minimal.cordis.yml</code>（而非 Web 端带 <code>complete: true</code> 锁死提示词的 preset）：Baseline 严格仅挂载极简 Persona（<code>You are a helpful software engineer assistant.</code>）与 2 个工具（基于 <code>node-pty</code> 的持久 PTY <code>bash</code> 与 <code>str_replace_editor</code>），内置 <code>agent/pre-step</code> 步数护栏（<code>max_turns = 100</code>）。同时在容器闭包中<strong>预装官方轻量插件</strong>（如 <code>dsh-repeat-tool-reminder</code>、<code>dsh-compaction-basic</code>、<code>dsh-token-meter</code>、<code>dsh-spill-policy</code> 等），Baseline 不挂载、演化阶段可自由组合。</li>
+          <li><strong>离线运行时镜像复用</strong>：基于 AlmaLinux 8 + Node 24 LTS 构建仅 <strong>98.2 MB</strong> 的 <code>FROM scratch</code> 镜像（<code>local/flashrsi-dsh-runtime:0.1.0-rc5-amd64</code>，所有 ELF 最高仅依赖 <code>GLIBC 2.28</code>），通过 <code>prepared_image()</code> 纯离线叠加到既有 50 道 <code>agent-prepared</code> 任务镜像，<strong>零重建任务镜像</strong>；容器内流式落盘 <code>dsh-events.jsonl</code>，超时优雅取消后保留轨迹与完整 Token / Prompt Cache 用量。</li>
+          <li><strong>演化优化器（Worker，支持多引擎切换）</strong>：支持 <code>dsh</code> 极简模式直接作为宿主机 Worker（独立 macOS arm64 Node 24 闭包 <code>.cache/deepseek_harness/worker-runtime-0.1.0-rc5/</code>，自动挂载 <code>dsh-skill</code> + <code>dsh-skill-filesystem</code> + <code>dsh-tool-skill</code> 按需读 Skill），亦支持通过 <code>--worker-agent</code> 切换为 <code>claude_code</code> 或 <code>workswarm</code>。</li>
+        </ul>
+      </div>
+
+      <div class="box" style="border-top:3px solid var(--teal);">
+        <h4>2. 插件开发导航 Skill（<code>dsh-system-plugin-map</code>）</h4>
+        <ul>
+          <li><strong>定位</strong>：对标 <code>workswarm-system-plugin-map</code>，只提供 Cordis 扩展点索引、导出规范与预装包清单，<strong>不预设具体改什么机制</strong>。</li>
+          <li><strong>核心内容</strong>：① <code>history/plugin-references/deepseek-harness/</code> 只读源码树与 <code>runtime-facts.md</code>；② <strong>Cordis 命名导出铁律</strong>（必须 <code>export const name / inject</code> + <code>export function apply(ctx)</code>，严禁 <code>export default</code> 导致 Loader 丢弃 <code>inject</code>）；③ System Prompt（<code>ctx.systemPrompt.section</code> / <code>system-prompt/assemble</code>）、循环（<code>agent/pre-step</code> / <code>agent/request</code> / <code>agent/turn-stopping</code>）、工具（<code>ctx.tools.register(defineTool(...))</code> / <code>tools/pre|execute|post-execute</code>）与 <code>session/event</code> 精确索引；④ 可直接 <code>await ctx.plugin(...)</code> 复用的预装官方插件目录。</li>
+          <li><strong>按需加载方式</strong>：注册进 <code>dsh-skill-filesystem</code>（<code>customSkillDirs</code>），由 Worker 通过原生 <strong><code>skill</code></strong> 工具按需加载完整指南。</li>
+        </ul>
+      </div>
+    </div>
+
+    <details class="skill-fold">
+      <summary>点击展开查看 <code>dsh-system-plugin-map/SKILL.md</code> 完整原文（附各节中文注释）</summary>
+      <pre><code><span class="zh-note"># 【中文注释 · 头部元数据与总定位】指向锁定版本 DeepSeek Harness 0.1.0-rc.5 的只读参考源码树与 runtime-facts.md，强调先对照评估轨迹再选择扩展点。</span>
+---
+name: dsh-system-plugin-map
+description: Inspect and edit a FlashRSI DeepSeek Harness Target plugin. Covers Cordis activation, prompts, agent and tool hooks, session events, and the available host packages.
+---
+
+# DeepSeek Harness system plugin map
+
+The Target uses DeepSeek Harness 0.1.0-rc.5. Find the current run's reference tree at `history/plugin-references/deepseek-harness/`; use the history directory named in the proposal if it differs. Read `history/plugin-references/runtime-facts.md` for the installed package versions and source paths. Compare request, assistant, and tool events in the evaluation trajectories before selecting a seam.
+
+<span class="zh-note"># 【中文注释 · 第 1 节：候选目录布局与 Cordis 激活规范】所有改动限于 plugin/，入口为 .mjs 模块且裸导入自动解析到宿主同一份 Cordis 实例；强制使用命名导出（name、inject、apply），禁止 default export 以防 Loader 丢弃 inject 元数据。</span>
+## Candidate layout and activation
+
+Edit the files in `plugin/`. Keep `manifest.json` with schema version 1, the seed ID, a version, and an entry path relative to `plugin/`. The entry is an `.mjs` file. FlashRSI stages regular files and loads the entry by file URL. Bare imports resolve into the host closure and share the same Cordis instance.
+
+Export `name`, `inject`, and `apply` by name. Cordis's loader can unwrap a default export and discard its sibling `inject` metadata. The candidate validator requires named exports. Imported official Service classes may themselves have default exports. See `docs/postmortem/0001-acp-default-export-drops-inject.md` in the reference tree and `vendor/loader/src/`.
+
+```js
+import { readFileSync } from 'node:fs'
+
+export const name = 'flashrsi-guidance'
+export const inject = ['systemPrompt']
+
+export function apply(ctx) {
+  const text = readFileSync(new URL('./instructions.md', import.meta.url), 'utf8').trim()
+  if (text) ctx.systemPrompt.section({ name: 'flashrsi:guidance', order: 10, text })
+}
+```
+
+Put registrations inside `apply` so Cordis disposes them with the plugin. Declare services needed during activation in `inject`. For optional services that may arrive later, use a scoped `ctx.inject([...], callback)` and consult the service's own implementation.
+
+<span class="zh-note"># 【中文注释 · 第 2 节：系统提示词与模型请求钩子】说明基线 Persona 与两把工具（bash、str_replace_editor）；可通过 ctx.systemPrompt.section 追加静态段、system-prompt/assemble 变换装配结果、agent/request 改写调用配置、agent/request-error 处理供应商错误。</span>
+## System prompt and model request
+
+The baseline persona is `You are a helpful software engineer assistant.`. The host disables harness identity and runtime context and leaves workspace instructions unmounted. The two baseline tool names are `bash` and `str_replace_editor`. See `examples/jsonrpc-agent/minimal.cordis.yml` for the upstream minimal example.
+
+- Add a prompt section with `ctx.systemPrompt.section({ name, order, text })` after injecting `systemPrompt`. Order zero is the persona. A named section can render from the assembly context. Inspect `packages/core/system-prompt/src/index.ts` for the render contract.
+- Use `system-prompt/assemble` to transform the assembled sections, tools, context, or variables. Await `next()` and return the assembly with the desired changes. A `complete: true` section replaces the system section list after this waterfall.
+- Use `agent/request` for the frozen call configuration such as provider, model settings or limits. Model-visible message changes should go through logged channels. Use `agent/request-error` for recognized provider failure handling. Read the exact decision types in `packages/core/agent/src/runtime-types.ts` and the implementation in `packages/core/agent-loop/src/`.
+
+<span class="zh-note"># 【中文注释 · 第 3 节：Agent 主循环、工具管道与轨迹事件索引】给出 agent/pre-step、agent/turn-stopping、defineTool、tools/pre|execute|post-execute 与 session/event 的权威源码路径；特别提醒持久 PTY 在退出时释放，常驻服务须脱离 shell 启动。</span>
+## Agent loop, tools, and trace
+
+| Seam | Use and source |
+| --- | --- |
+| `agent/pre-step` | Receives agent, turn, step, claimed messages and abort signal. Return `next()` to continue through other listeners. Return an `enter` decision with messages or `{ kind: 'reject' }` to stop the proposed step. FlashRSI limits steps with this hook. See `packages/core/agent/src/runtime-types.ts` and `packages/core/agent-loop/src/agent.ts`. |
+| `agent/turn-stopping` | Handles the turn's stop/continue decision. Check the reason and the allowed continuation forms in `packages/core/agent/src/runtime-types.ts`. |
+| `ctx.tools.register(defineTool(...))` | Import `defineTool` from `@deepseek-ai/dsh-tools`. Declare a unique name, description, parameters and the output schema/renderer, then implement execution. `exec.agent` identifies the owner and `exec.signal` carries cancellation. Start with `packages/shell/tool-bash-persistent/src/index.ts` for a real definition. |
+| `tools/pre-execute` | Applies admission before execution. Check the execution identity and return a documented decision. |
+| `tools/execute` | Wraps dispatch for cancellation-aware timing or retry. Preserve the tool call's identity and abort behavior. |
+| `tools/post-execute` | Sees the normalized tool result, including tool errors. Await `next()` to preserve other policies or use a documented replacement decision. All three tool waterfalls are typed in `packages/core/tools/src/index.ts`. |
+| `session/event` | Receives `(session, event)` as an observer. Entries have a type, sequence, timestamp and data. Inspect `assistant/message`, `tool/call`, `tool/result`, and `turn/end` in `packages/core/session/src/types.ts`. Use events to measure outcomes without rewriting them. |
+
+The persistent Bash tool shares one PTY per agent. It retains exported variables and changes to the shell's current directory between calls. The editor requires absolute file paths. The host releases the PTY on exit. A service intended for a later verifier needs to detach from its shell, as a conventional daemon does.
+
+<span class="zh-note"># 【中文注释 · 第 4 节：按需组合预装官方宿主插件】示例展示直接 import 并通过 await ctx.plugin(...) 挂载官方 dsh-repeat-tool-reminder；列出全部可复用的官方轻量插件（防重复、超时守卫、上下文压缩与裁剪、大输出落盘、文件观测、备用工具与 Skill 栈）。</span>
+## Compose installed host plugins
+
+Import an official plugin module as a namespace when it has named `apply` and `Config` exports, or import the default class when its entry is a Cordis Service. Mount it with `await ctx.plugin(plugin, config)`. Check its injections and configuration before composing it. For example:
+
+```js
+import * as repeatToolReminder from '@deepseek-ai/dsh-repeat-tool-reminder'
+export const name = 'flashrsi-repeat-policy'
+export const inject = ['tools']
+export async function apply(ctx) {
+  await ctx.plugin(repeatToolReminder)
+}
+```
+
+Installed packages available to candidates include:
+
+- `@deepseek-ai/dsh-repeat-tool-reminder` and `@deepseek-ai/dsh-tool-call-timeout-policy` for repeat-call and tool deadline policies.
+- `@deepseek-ai/dsh-token-meter`, `@deepseek-ai/dsh-compaction-basic`, and `@deepseek-ai/dsh-compaction-tool-result-pruner` for token measurement and compaction. Check their dependencies on the token meter and the LLM service before mounting.
+- `@deepseek-ai/dsh-spill-local` and `@deepseek-ai/dsh-spill-policy` for oversized artifacts and compact result representations.
+- `@deepseek-ai/dsh-fs-observation-policy`, `@deepseek-ai/dsh-tool-fs`, and `@deepseek-ai/dsh-tool-bash` for filesystem observation and alternate model-facing tools. The rc.5 package `dsh-tool-fs` supplies the `read`, `write`, and `edit` tools together. The alternate Bash tool also needs a shell executor such as `dsh-bash-local` and the `dsh-shell-env` registry. A second tool producer with the same name requires a deliberate change to ownership or scope.
+- `@deepseek-ai/dsh-time-context` for time context and `@deepseek-ai/dsh-llm-pi-ai` for the alternative provider adapter.
+- `@deepseek-ai/dsh-skill`, `@deepseek-ai/dsh-skill-filesystem`, and `@deepseek-ai/dsh-tool-skill` for skill discovery and loading. The FlashRSI Worker mounts this stack with the Worker Snapshot's skill directory.
+
+Use the source index in `runtime-facts.md` to find the exact package code, schemas, and README for each choice.</code></pre>
+    </details>
+  </div>
+
+  <div class="subchapter">
+    <h3>三、四种接入流程深度对比：官方 Meta-Harness（Claude Code）vs MiniAgent vs WorkSwarm vs DeepSeek Harness</h3>
+    <p class="copy"><strong>四者底层遵循完全一致的 Meta-Harness 演化算法闭环</strong>（① 读全量历史轨迹与得分 → ② 诊断失败原因并设计候选改动 → ③ 产出候选并预检 → ④ 沙箱批量评测打分 → ⑤ 择优晋级并回流下一轮）；核心差异集中在下面 <strong>5 个工程维度</strong>，每张卡片下方配套各自闭环流程图以直观对照节点实现差异。</p>
+
+    <div class="cmp-4">
+      <!-- ==================== 列 1：官方 Meta-Harness ==================== -->
+      <div class="cmp-col tone-rust">
+        <div class="cmp-col-head">
+          <h4>1. 官方 Meta-Harness（Claude Code）</h4>
+          <small>论文参考实现 · <code>reference_examples/terminal_bench_2/</code></small>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">01 · 演化边界（改什么）</span>
+          <p>每个候选为独立单文件 <code>agents/&lt;name&gt;.py</code>（继承 Harbor <code>Terminus2</code>）及可选提示模板，<strong>可任意重写</strong>模型调用、工具 schema、tmux 执行、上下文压缩与主循环。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">02 · 优化器与工作流</span>
+          <p>外层 <code>meta_harness.py</code> 通过 <code>claude_wrapper.py</code>（隔离本地插件）调用 <strong>Claude Code（Opus, <code>effort=max</code>）</strong>；流程强制拆分为 <strong>1 个分析子 Agent + 1 个实现子 Agent</strong>，最终写 <code>pending_eval.json</code>。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">03 · 配套 Skill 与防过拟合</span>
+          <p>挂载方法论技能 <code>meta-harness-terminal-bench-2/SKILL.md</code>：内置刚性 <strong>Anti-overfitting rules</strong>（禁贴单题 + 陌生多任务自检）、<strong>One mechanism per candidate</strong>（每轮只测 1 个假设）与 token/turn 效率预估。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">04 · 上线前门禁与验证</span>
+          <p>两级强门禁：① <code>validate_agent_class</code> 导入与子类校验；② <strong><code>smoke_test</code> 实跑单题 <code>extract-elf</code>（验证 0 崩溃）</strong>，未过直接丢弃，避免浪费大批量评测费用。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">05 · 评测沙箱与历史管理</span>
+          <p>云端 Runloop / Modal 沙箱，默认 <strong>89 题全量 × 2 次</strong>（50 并发，单题权重仅 <strong>0.56%</strong>；胜出者可 <code>--full-eval</code> 跑 5 次）；结果记录在 <code>frontier_val.json</code> 与 <code>evolution_summary.jsonl</code>。</p>
+        </div>
+
+        <div class="cmp-flow">
+          <div class="cmp-flow-title">闭环流程图｜官方 Meta-Harness</div>
+          <svg viewBox="0 0 340 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="官方 Meta-Harness 流程图">
+            <defs>
+              <marker id="arr-rust" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#9a482e"/>
+              </marker>
+            </defs>
+            <!-- Stage 1 -->
+            <rect x="18" y="10" width="268" height="58" rx="6" fill="#fdf6f3" stroke="#9a482e" stroke-width="1.4"/>
+            <text x="28" y="28" font-size="10.5" font-weight="700" fill="#9a482e" font-family="SFMono-Regular,Consolas,monospace">① 读历史状态与全量轨迹</text>
+            <text x="28" y="45" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">frontier_val.json / evolution_summary.jsonl</text>
+            <text x="28" y="60" font-size="10.5" fill="#4b5d54" font-family="PingFang SC,sans-serif">+ jobs/ 与 logs/ 原始成功/失败轨迹</text>
+            <line x1="152" y1="68" x2="152" y2="88" stroke="#9a482e" stroke-width="1.5" marker-end="url(#arr-rust)"/>
+
+            <!-- Stage 2 -->
+            <rect x="18" y="90" width="268" height="68" rx="6" fill="#fffefa" stroke="#9a482e" stroke-width="1.6"/>
+            <text x="28" y="108" font-size="10.5" font-weight="700" fill="#9a482e" font-family="SFMono-Regular,Consolas,monospace">② 诊断与提议（Claude Code + 演化 Skill）</text>
+            <text x="28" y="125" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">分析子 Agent → 输出假设 + 效率预估</text>
+            <text x="28" y="140" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">实现子 Agent → 遵循反过拟合 + 单机制原则</text>
+            <text x="28" y="153" font-size="10" fill="#9a482e" font-family="PingFang SC,sans-serif">★ 差异：内置硬防过拟合规则与两子 Agent 拆分</text>
+            <line x1="152" y1="158" x2="152" y2="178" stroke="#9a482e" stroke-width="1.5" marker-end="url(#arr-rust)"/>
+
+            <!-- Stage 3 -->
+            <rect x="18" y="180" width="268" height="64" rx="6" fill="#fdf6f3" stroke="#9a482e" stroke-width="1.4"/>
+            <text x="28" y="198" font-size="10.5" font-weight="700" fill="#9a482e" font-family="SFMono-Regular,Consolas,monospace">③ 候选产出与两级门禁</text>
+            <text x="28" y="215" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">写单文件 agents/&lt;name&gt;.py + pending_eval.json</text>
+            <text x="28" y="232" font-size="10.5" fill="#4b5d54" font-family="PingFang SC,sans-serif">Import 校验 → 实跑 extract-elf 烟雾测试</text>
+            <line x1="152" y1="244" x2="152" y2="264" stroke="#9a482e" stroke-width="1.5" marker-end="url(#arr-rust)"/>
+
+            <!-- Stage 4 -->
+            <rect x="18" y="266" width="268" height="62" rx="6" fill="#fffefa" stroke="#9a482e" stroke-width="1.4"/>
+            <text x="28" y="284" font-size="10.5" font-weight="700" fill="#9a482e" font-family="SFMono-Regular,Consolas,monospace">④ 沙箱批量评测</text>
+            <text x="28" y="301" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">云端 Runloop / Modal（50 并发）</text>
+            <text x="28" y="317" font-size="10.5" fill="#9a482e" font-family="PingFang SC,sans-serif">89 题全量 × 2 次（单题权重 0.56%）</text>
+            <line x1="152" y1="328" x2="152" y2="348" stroke="#9a482e" stroke-width="1.5" marker-end="url(#arr-rust)"/>
+
+            <!-- Stage 5 -->
+            <rect x="18" y="350" width="268" height="54" rx="6" fill="#f6e7e1" stroke="#9a482e" stroke-width="1.6"/>
+            <text x="28" y="368" font-size="10.5" font-weight="700" fill="#9a482e" font-family="SFMono-Regular,Consolas,monospace">⑤ 更新 Frontier 并进入下一轮</text>
+            <text x="28" y="385" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">更新每题最优与总均值，写 rollout_metrics</text>
+            <text x="28" y="398" font-size="10" fill="#4b5d54" font-family="PingFang SC,sans-serif">可选：胜出候选再跑 5-trial 全量复验</text>
+
+            <!-- Loopback arrow -->
+            <path d="M 286 377 L 318 377 L 318 39 L 290 39" fill="none" stroke="#9a482e" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-rust)"/>
+            <text x="328" y="212" font-size="10" fill="#9a482e" font-family="PingFang SC,sans-serif" writing-mode="tb" text-anchor="middle">同算法闭环迭代</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- ==================== 列 2：FlashRSI MiniAgent ==================== -->
+      <div class="cmp-col tone-teal">
+        <div class="cmp-col-head">
+          <h4>2. FlashRSI 内置 MiniAgent</h4>
+          <small>极简全开源基线 · <code>experiments/common/miniagent-initial-harness/</code></small>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">01 · 演化边界（改什么）</span>
+          <p>直接开放整个极简 Agent 的全部源码，包括 <code>runtime/</code>（主循环、LLM 调用、工具解析）、<code>tools/shell.py</code>、<code>prompts/</code> 与 <code>skills/main.md</code>，<strong>可直接修复底层框架 Bug</strong>。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">02 · 优化器与工作流</span>
+          <p>由 MiniAgent 自身在 FlashRSI 演进沙箱中单会话读只读 <code>history/</code> 轨迹并直接修改源码文件，不拆分多子 Agent，无需手写 <code>pending_eval.json</code>。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">03 · 配套 Skill 与防过拟合</span>
+          <p><strong>无专属演化/防过拟合 Skill</strong>，仅依赖 FlashRSI 公共 <code>PROPOSE</code> 模板里的一句宽泛通用要求；依赖直接改 <code>runtime/</code> 捕获底层解析 Bug（如 DeepSeek DSML 格式修复）。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">04 · 上线前门禁与验证</span>
+          <p>编辑完成后自动剥离 <code>history/</code>，按 <code>components.yaml</code> 校验文件边界并提交为内容哈希 <strong>Snapshot</strong>，无单题实跑烟雾门禁。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">05 · 评测沙箱与历史管理</span>
+          <p>本地 Docker 离线 <code>agent-prepared</code> 沙箱，<strong>20 题训练 × 1 次</strong>（单题权重 <strong>5.0%</strong>）+ 独立 <strong>30 题 Held-Out 测试</strong>；支持 Snapshot 断点续跑，超时默认不保留轨迹（已加可选开关）。</p>
+        </div>
+
+        <div class="cmp-flow">
+          <div class="cmp-flow-title">闭环流程图｜FlashRSI MiniAgent</div>
+          <svg viewBox="0 0 340 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="FlashRSI MiniAgent 流程图">
+            <defs>
+              <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#126b5e"/>
+              </marker>
+            </defs>
+            <!-- Stage 1 -->
+            <rect x="18" y="10" width="268" height="58" rx="6" fill="#eef6f2" stroke="#126b5e" stroke-width="1.4"/>
+            <text x="28" y="28" font-size="10.5" font-weight="700" fill="#126b5e" font-family="SFMono-Regular,Consolas,monospace">① 读只读 history/ 与历史快照</text>
+            <text x="28" y="45" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">history/index.json + 历史全部版本源码</text>
+            <text x="28" y="60" font-size="10.5" fill="#4b5d54" font-family="PingFang SC,sans-serif">+ trajectories/ 评估轨迹、得分与决策记录</text>
+            <line x1="152" y1="68" x2="152" y2="88" stroke="#126b5e" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+
+            <!-- Stage 2 -->
+            <rect x="18" y="90" width="268" height="68" rx="6" fill="#fffefa" stroke="#126b5e" stroke-width="1.6"/>
+            <text x="28" y="108" font-size="10.5" font-weight="700" fill="#126b5e" font-family="SFMono-Regular,Consolas,monospace">② 诊断与直改（MiniAgent 自优化）</text>
+            <text x="28" y="125" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">单会话读错题轨迹 → 直改 runtime/ &amp; skills/</text>
+            <text x="28" y="140" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">仅收 FlashRSI 公共提示，无专属演化 Skill</text>
+            <text x="28" y="153" font-size="10" fill="#126b5e" font-family="PingFang SC,sans-serif">★ 差异：全源码开放，可直接修底层解析 Bug</text>
+            <line x1="152" y1="158" x2="152" y2="178" stroke="#126b5e" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+
+            <!-- Stage 3 -->
+            <rect x="18" y="180" width="268" height="64" rx="6" fill="#eef6f2" stroke="#126b5e" stroke-width="1.4"/>
+            <text x="28" y="198" font-size="10.5" font-weight="700" fill="#126b5e" font-family="SFMono-Regular,Consolas,monospace">③ Snapshot 边界校验与打包</text>
+            <text x="28" y="215" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">剥离 history/ → 校验 components.yaml 边界</text>
+            <text x="28" y="232" font-size="10.5" fill="#4b5d54" font-family="PingFang SC,sans-serif">生成内容哈希 Snapshot（无单题烟雾门禁）</text>
+            <line x1="152" y1="244" x2="152" y2="264" stroke="#126b5e" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+
+            <!-- Stage 4 -->
+            <rect x="18" y="266" width="268" height="62" rx="6" fill="#fffefa" stroke="#126b5e" stroke-width="1.4"/>
+            <text x="28" y="284" font-size="10.5" font-weight="700" fill="#126b5e" font-family="SFMono-Regular,Consolas,monospace">④ 本地离线容器评测</text>
+            <text x="28" y="301" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">Harbor Docker 离网镜像（3–5 并发）</text>
+            <text x="28" y="317" font-size="10.5" fill="#126b5e" font-family="PingFang SC,sans-serif">20 题训练 × 1 次（超时默认不保留轨迹）</text>
+            <line x1="152" y1="328" x2="152" y2="348" stroke="#126b5e" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+
+            <!-- Stage 5 -->
+            <rect x="18" y="350" width="268" height="54" rx="6" fill="#dff0ea" stroke="#126b5e" stroke-width="1.6"/>
+            <text x="28" y="368" font-size="10.5" font-weight="700" fill="#126b5e" font-family="SFMono-Regular,Consolas,monospace">⑤ 择优晋级与归档回流</text>
+            <text x="28" y="385" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">按 20 题得分选最优 Snapshot，写回 history/</text>
+            <text x="28" y="398" font-size="10" fill="#4b5d54" font-family="PingFang SC,sans-serif">支持 Step 级断点续跑；晋级版另测 30 题集</text>
+
+            <!-- Loopback arrow -->
+            <path d="M 286 377 L 318 377 L 318 39 L 290 39" fill="none" stroke="#126b5e" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-teal)"/>
+            <text x="328" y="212" font-size="10" fill="#126b5e" font-family="PingFang SC,sans-serif" writing-mode="tb" text-anchor="middle">同算法闭环迭代</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- ==================== 列 3：WorkSwarm 接入 FlashRSI ==================== -->
+      <div class="cmp-col tone-blue">
+        <div class="cmp-col-head">
+          <h4>3. WorkSwarm 接入 FlashRSI</h4>
+          <small>非侵入系统插件接入 · <code>examples/jiuwenswarm/system_plugin/</code></small>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">01 · 演化边界（改什么）</span>
+          <p><strong>锁定 WorkSwarm 与 agent-core 主干源码</strong>，仅开放原生 <code>system_plugin</code> 的 <code>plugin/</code> 目录（<code>manifest.json</code> + <code>extension.py</code> + 提示文件），通过标准事件钩子与 Ops 干预行为。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">02 · 优化器与执行模式</span>
+          <p>被测 Target 统一用 <strong><code>minimal</code> 模式</strong>（精简提示 + <code>bash</code>/<code>read_file</code>）；优化器支持默认配置或切换 <strong>WorkSwarm 原生模式</strong>（<code>minimal</code> / <code>agent.code.normal</code>），宿主机隔离 venv 无人值守编辑 <code>plugin/</code>。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">03 · 配套 Skill 与防过拟合</span>
+          <p>挂载只读接口地图 <code>workswarm-system-plugin-map/SKILL.md</code>（注册至 <code>SkillManager</code>，由 <code>skill_tool</code> 按需读取，配只读 <code>plugin-references/</code> 源码树）；<strong>暂未内置官方反过拟合与单机制硬条款</strong>。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">04 · 上线前门禁与激活</span>
+          <p>每题由 <code>_system_plugin.py</code> 确定性打 ZIP + 校验 <code>manifest.json</code>，容器内 <code>_plugin_host.py</code> 拉起原生 <code>AgentServer</code> 安装并<strong>强校验插件激活回执</strong>；暂未设单题实跑烟雾门禁。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">05 · 评测沙箱与轨迹回收</span>
+          <p>本地 Docker 离线 <code>agent-prepared</code> + <code>/opt/flashrsi-lite/</code> 独立运行时叠合，<strong>20 题训练 × 1 次</strong> + <strong>30 题 Held-Out 测试</strong>；<strong>超时仍完整回收原生 OTLP + KV Cache 轨迹</strong>。</p>
+        </div>
+
+        <div class="cmp-flow">
+          <div class="cmp-flow-title">闭环流程图｜WorkSwarm 接入 FlashRSI</div>
+          <svg viewBox="0 0 340 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="WorkSwarm 接入 FlashRSI 流程图">
+            <defs>
+              <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#48638e"/>
+              </marker>
+            </defs>
+            <!-- Stage 1 -->
+            <rect x="18" y="10" width="268" height="58" rx="6" fill="#eef3f9" stroke="#48638e" stroke-width="1.4"/>
+            <text x="28" y="28" font-size="10.5" font-weight="700" fill="#48638e" font-family="SFMono-Regular,Consolas,monospace">① 读 history/ + 锁定参考源码树</text>
+            <text x="28" y="45" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">历史插件 Snapshot + OTLP 轨迹与得分</text>
+            <text x="28" y="60" font-size="10.5" fill="#4b5d54" font-family="PingFang SC,sans-serif">+ plugin-references/（workswarm &amp; agent-core）</text>
+            <line x1="152" y1="68" x2="152" y2="88" stroke="#48638e" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+            <!-- Stage 2 -->
+            <rect x="18" y="90" width="268" height="68" rx="6" fill="#fffefa" stroke="#48638e" stroke-width="1.6"/>
+            <text x="28" y="108" font-size="10.5" font-weight="700" fill="#48638e" font-family="SFMono-Regular,Consolas,monospace">② 诊断与改插件（skill_tool 查接口地图）</text>
+            <text x="28" y="125" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">按需调 skill_tool 读插件地图 → 仅改 plugin/</text>
+            <text x="28" y="140" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">写 extension.py 事件钩子与辅助提示文件</text>
+            <text x="28" y="153" font-size="10" fill="#48638e" font-family="PingFang SC,sans-serif">★ 差异：非侵入插件边界，锁定框架主干</text>
+            <line x1="152" y1="158" x2="152" y2="178" stroke="#48638e" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+            <!-- Stage 3 -->
+            <rect x="18" y="180" width="268" height="64" rx="6" fill="#eef3f9" stroke="#48638e" stroke-width="1.4"/>
+            <text x="28" y="198" font-size="10.5" font-weight="700" fill="#48638e" font-family="SFMono-Regular,Consolas,monospace">③ 插件 ZIP 打包与宿主激活校验</text>
+            <text x="28" y="215" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">确定性打 ZIP + 校验 manifest.json / SHA-256</text>
+            <text x="28" y="232" font-size="10.5" fill="#4b5d54" font-family="PingFang SC,sans-serif">容器内 AgentServer 安装并确认插件激活</text>
+            <line x1="152" y1="244" x2="152" y2="264" stroke="#48638e" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+            <!-- Stage 4 -->
+            <rect x="18" y="266" width="268" height="62" rx="6" fill="#fffefa" stroke="#48638e" stroke-width="1.4"/>
+            <text x="28" y="284" font-size="10.5" font-weight="700" fill="#48638e" font-family="SFMono-Regular,Consolas,monospace">④ 离网三层镜像评测（minimal 模式）</text>
+            <text x="28" y="301" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">独立运行时 /opt/flashrsi-lite/ + 本地 Relay</text>
+            <text x="28" y="317" font-size="10.5" fill="#48638e" font-family="PingFang SC,sans-serif">20 题 × 1 次（超时仍保留 OTLP &amp; Cache 轨迹）</text>
+            <line x1="152" y1="328" x2="152" y2="348" stroke="#48638e" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+            <!-- Stage 5 -->
+            <rect x="18" y="350" width="268" height="54" rx="6" fill="#e2eaf5" stroke="#48638e" stroke-width="1.6"/>
+            <text x="28" y="368" font-size="10.5" font-weight="700" fill="#48638e" font-family="SFMono-Regular,Consolas,monospace">⑤ 择优晋级与归档回流</text>
+            <text x="28" y="385" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">按 20 题得分选最优 Snapshot，写回 history/</text>
+            <text x="28" y="398" font-size="10" fill="#4b5d54" font-family="PingFang SC,sans-serif">支持断点续跑；晋级版另测 30 题 Held-Out</text>
+
+            <!-- Loopback arrow -->
+            <path d="M 286 377 L 318 377 L 318 39 L 290 39" fill="none" stroke="#48638e" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-blue)"/>
+            <text x="328" y="212" font-size="10" fill="#48638e" font-family="PingFang SC,sans-serif" writing-mode="tb" text-anchor="middle">同算法闭环迭代</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- ==================== 列 4：DeepSeek Harness 极简模式接入 FlashRSI ==================== -->
+      <div class="cmp-col tone-purple">
+        <div class="cmp-col-head">
+          <h4>4. DeepSeek Harness 极简模式接入 FlashRSI</h4>
+          <small>Cordis 插件接入 · <code>examples/deepseek_harness/system_plugin/</code></small>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">01 · 演化边界（改什么）</span>
+          <p><strong>锁定上游 <code>dsh 0.1.0-rc.5</code> 源码</strong>，仅开放 <code>plugin/</code>（<code>manifest.json</code> + ESM <code>index.mjs</code> + 提示文件）；既可手写 Cordis 生命周期钩子，也可 <code>ctx.plugin(...)</code> <strong>直接组合预装官方轻量插件</strong>。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">02 · 优化器与执行模式</span>
+          <p>被测 Target 为独立 <strong><code>minimal</code> 极简组合</strong>（精简 Persona + 持久 PTY <code>bash</code> / <code>str_replace_editor</code>，无 <code>complete: true</code> 锁定）；优化器原生支持 <strong><code>dsh</code> 极简模式</strong>（宿主机独立 Node 24 闭包），并可切换 <code>claude_code</code> / <code>workswarm</code>。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">03 · 配套 Skill 与防过拟合</span>
+          <p>挂载只读导航 <code>dsh-system-plugin-map/SKILL.md</code>（经 <code>dsh-skill-filesystem</code> 由原生 <code>skill</code> 工具按需加载，配 <code>plugin-references/deepseek-harness/</code>）；提示词与前三组对齐（<strong>未额外加硬防过拟合条款</strong>）。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">04 · 上线前门禁与激活</span>
+          <p><code>_system_plugin.py</code> 校验 <code>manifest.json</code>、路径安全与<strong>禁 <code>export default</code></strong> 铁律；容器内 <code>_dsh_host.mjs</code> 通过 <code>boot()</code> 加载候选 <code>file://</code> URL 并<strong>校验激活 <code>ready</code> 握手</strong>（内置 <code>max_turns = 100</code> 护栏）。</p>
+        </div>
+
+        <div class="cmp-point">
+          <span class="pt-label">05 · 评测沙箱与轨迹回收</span>
+          <p>仅 <strong>98.2 MB</strong> <code>FROM scratch</code> 镜像（Node 24 + Python 3.12，<code>GLIBC &lt;= 2.28</code>）离线叠加复用 50 道 <code>agent-prepared</code> 任务镜像；实时刷盘 <code>dsh-events.jsonl</code>，<strong>超时优雅取消并保留轨迹与还原后 Cache 统计</strong>。</p>
+        </div>
+
+        <div class="cmp-flow">
+          <div class="cmp-flow-title">闭环流程图｜DeepSeek Harness 极简模式</div>
+          <svg viewBox="0 0 340 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DeepSeek Harness 接入 FlashRSI 流程图">
+            <defs>
+              <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#6a528c"/>
+              </marker>
+            </defs>
+            <!-- Stage 1 -->
+            <rect x="18" y="10" width="268" height="58" rx="6" fill="#f3effa" stroke="#6a528c" stroke-width="1.4"/>
+            <text x="28" y="28" font-size="10.5" font-weight="700" fill="#6a528c" font-family="SFMono-Regular,Consolas,monospace">① 读 history/ + dsh 参考源码树</text>
+            <text x="28" y="45" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">历史插件 Snapshot + dsh-events 轨迹与得分</text>
+            <text x="28" y="60" font-size="10.5" fill="#4b5d54" font-family="PingFang SC,sans-serif">+ plugin-references/deepseek-harness/ 与事实卡</text>
+            <line x1="152" y1="68" x2="152" y2="88" stroke="#6a528c" stroke-width="1.5" marker-end="url(#arr-purple)"/>
+
+            <!-- Stage 2 -->
+            <rect x="18" y="90" width="268" height="68" rx="6" fill="#fffefa" stroke="#6a528c" stroke-width="1.6"/>
+            <text x="28" y="108" font-size="10.5" font-weight="700" fill="#6a528c" font-family="SFMono-Regular,Consolas,monospace">② 诊断与编排 Cordis 插件（skill 查地图）</text>
+            <text x="28" y="125" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">按需调 skill 工具读 dsh 地图 → 仅改 plugin/</text>
+            <text x="28" y="140" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">写命名导出 index.mjs 钩子 + 组合预装官方插件</text>
+            <text x="28" y="153" font-size="10" fill="#6a528c" font-family="PingFang SC,sans-serif">★ 差异：手写钩子 + 复用官方轻量插件双通道</text>
+            <line x1="152" y1="158" x2="152" y2="178" stroke="#6a528c" stroke-width="1.5" marker-end="url(#arr-purple)"/>
+
+            <!-- Stage 3 -->
+            <rect x="18" y="180" width="268" height="64" rx="6" fill="#f3effa" stroke="#6a528c" stroke-width="1.4"/>
+            <text x="28" y="198" font-size="10.5" font-weight="700" fill="#6a528c" font-family="SFMono-Regular,Consolas,monospace">③ ESM 静态校验与 Cordis 激活握手</text>
+            <text x="28" y="215" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">校验 manifest.json + 拦截 export default</text>
+            <text x="28" y="232" font-size="10.5" fill="#4b5d54" font-family="PingFang SC,sans-serif">_dsh_host.mjs boot() 加载并回传 ready 帧</text>
+            <line x1="152" y1="244" x2="152" y2="264" stroke="#6a528c" stroke-width="1.5" marker-end="url(#arr-purple)"/>
+
+            <!-- Stage 4 -->
+            <rect x="18" y="266" width="268" height="62" rx="6" fill="#fffefa" stroke="#6a528c" stroke-width="1.4"/>
+            <text x="28" y="284" font-size="10.5" font-weight="700" fill="#6a528c" font-family="SFMono-Regular,Consolas,monospace">④ 98MB 离线叠加镜像评测（极简模式）</text>
+            <text x="28" y="301" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">复用 50 道 agent-prepared + 本地 Relay</text>
+            <text x="28" y="317" font-size="10.5" fill="#6a528c" font-family="PingFang SC,sans-serif">20 题训练 × 1 次（超时优雅退出保留 JSONL）</text>
+            <line x1="152" y1="328" x2="152" y2="348" stroke="#6a528c" stroke-width="1.5" marker-end="url(#arr-purple)"/>
+
+            <!-- Stage 5 -->
+            <rect x="18" y="350" width="268" height="54" rx="6" fill="#e9e1f5" stroke="#6a528c" stroke-width="1.6"/>
+            <text x="28" y="368" font-size="10.5" font-weight="700" fill="#6a528c" font-family="SFMono-Regular,Consolas,monospace">⑤ 择优晋级与归档回流</text>
+            <text x="28" y="385" font-size="11" fill="#1b2925" font-family="PingFang SC,sans-serif">按 20 题得分晋级最优 Snapshot，写回 history/</text>
+            <text x="28" y="398" font-size="10" fill="#4b5d54" font-family="PingFang SC,sans-serif">优完自动衔接 30 题 Held-Out 最优 + 基线复测</text>
+
+            <!-- Loopback arrow -->
+            <path d="M 286 377 L 318 377 L 318 39 L 290 39" fill="none" stroke="#6a528c" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-purple)"/>
+            <text x="328" y="212" font-size="10" fill="#6a528c" font-family="PingFang SC,sans-serif" writing-mode="tb" text-anchor="middle">同算法闭环迭代</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout callout-blue">
+      <h4>对照启示（直指第二部分四路实验现象）</h4>
+      <p>四者算法闭环完全相同，但第二部分实验呈现出极强的机制对比：① 实验二（WorkSwarm 95% 版）在缺乏官方 <strong>Anti-overfitting + 单机制</strong> 约束下改写 System Prompt 头部导致 KV Cache 崩至 74.4%、测试反跌 -3.3pp；② 实验四（DeepSeek Harness 极简模式）在同样未加硬防过拟合条款的前提下，利用 Cordis <strong>增量消息检查点</strong>（不改 System Prompt 前缀）并<strong>直接组合预装官方 <code>dsh-repeat-tool-reminder</code></strong>，在保持 97.4% 高 Cache 命中率的同时将 30 题超时与满步双双清零，实现 <strong>+6.7pp（0 回退）</strong> 的干净正向泛化。</p>
+    </div>
+
+    <details class="skill-fold">
+      <summary>点击展开查看官方 <code>meta-harness-terminal-bench-2/SKILL.md</code> 完整原文（附各节中文注释）</summary>
+      <pre><code><span class="zh-note"># 【中文注释 · 头部元数据与核心铁律】每轮只负责分析轨迹、提出并实现 1 个新候选（不自己跑 benchmark），严禁提前宣布“已最优”或中止演化。</span>
+---
+name: meta-harness-terminal-bench-2
+description: Run one iteration of AgentHarness evolution for Terminal-Bench 2.
+---
+
+# Meta-Harness (Terminal-Bench 2)
+
+Run ONE iteration of agent scaffold evolution.
+
+**You do NOT run benchmarks.** You analyze results + failed trajectories, propose agent variants, and implement them. The outer loop (`meta_harness.py`) handles benchmarking.
+
+## CRITICAL CONSTRAINTS
+
+- You MUST produce 1 new agent variant every iteration
+- Do NOT write "the frontier is optimal" or "stop iterating", or abort early.
+
+<span class="zh-note"># 【中文注释 · 反过拟合硬规则】禁止写具体题目的提示、禁止出现题名或只帮单题的分支；每条建议必须通过“对陌生多任务的人类工程师是否有用”检验，拿不准就往更通用抽象。</span>
+### Anti-overfitting rules
+
+- **No task-specific hints.** Do not hardcode knowledge about specific tasks. Agents must be general-purpose.
+- **Never mention task names** in agent code, prompts, or comments. No references like "if task contains 'async'" or "for polyglot tasks." If your improvement only helps one task, it's too specific.
+- **General guidance is OK.** Rules like "back up files before opening them with tools that modify on read" are fine -- they happen to help specific tasks but apply broadly. The test: would this advice be useful to a human developer working on MANY unfamiliar tasks?
+- **If in doubt, make it more general.** "Always read eval scripts before submitting" &gt; "Read the grading script for DNA assembly tasks."
+
+<span class="zh-note"># 【中文注释 · 上下文与可重写范围】演化对象是 agents/baseline_kira.py（继承 Terminus2），搜索空间是任意 Python 代码，可重写模型调用、工具解析、tmux 执行、主循环、上下文压缩和提示词模板；评测为 Opus 4.6 跑官方 89 题 × 2 次。</span>
+## CONTEXT
+
+You are evolving the **AgentHarness** agent scaffold for Terminal-Bench 2. It is located in `agents/baseline_kira.py`.
+
+**The search space is arbitrary Python code.** You can override any method, call any library, make raw API calls, add new tools, change how the LLM is called, rewrite command execution, intercept and transform observations -- anything that's expressible in Python is fair game. The only constraint is that the agent must subclass `harbor.agents.terminus_2.terminus_2.Terminus2` in the same way as `baseline_kira.py` does (for compatibility with the eval harness).
+
+**Model: Claude Opus 4.6.** Evaluation uses the full official 89-task TB2 dataset. `meta_harness.py` chooses the trial count; the default path uses 2 trials per task.
+
+**Key files to read:**
+
+- `agents/baseline_kira.py` - the full baseline implementation. Read to understand overridable methods.
+
+You should copy over one of the agents in `agents/` as a starting point. **You can rewrite or override ANY method.** Never import from other candidate agents. Copy any code you want to reuse.
+
+Key methods:
+
+- `_call_llm_with_tools` - makes the litellm API call. Override to change tools, add parameters, adjust retries.
+- `_parse_tool_calls` - converts raw tool call dicts to commands. Override to add new tools.
+- `_execute_commands` - runs commands on tmux. Override to change execution behavior.
+- `_run_agent_loop` - main episode loop. Override for structural changes.
+- `_get_completion_confirmation_message` - what to ask on the "are you sure?" step.
+- `_get_prompt_template_path` - path to system prompt. Override to use a custom prompt.
+- `_summarize_context` - summarizes history on context overflow. Override to change summarization.
+- `_execute_image_read` - handles image_read tool. Override to change multimodal behavior.
+
+<span class="zh-note"># 【中文注释 · 候选文件规范与单机制原则】每个候选是独立单文件 agents/&lt;name&gt;.py（类名为 AgentHarness），不改既有脚本；核心原则是“每次只测 1 个机制（One mechanism per candidate）”+“先有轨迹证据再改（Mechanism-first）”。</span>
+## CANDIDATE DESIGN
+
+Each candidate is a **single Python file** at `agents/&lt;name&gt;.py` containing the full agent class. No subdirectories needed.
+
+The agent class must be named `AgentHarness` and subclass `harbor.agents.terminus_2.terminus_2.Terminus2`.
+The agent will be loaded and evaluated through Harbor via `--agent-import-path "agents.&lt;name&gt;:AgentHarness"`.
+
+### What you can and cannot modify
+
+- **CAN**: edit your new `agents/&lt;name&gt;.py` file freely.
+- **CAN**: create a new prompt template at `prompt-templates/&lt;name&gt;.txt` and point `_get_prompt_template_path` to it.
+- **CANNOT**: modify any existing agent file, `meta_harness.py`, or `claude_wrapper.py`.
+
+### Design principles
+
+- Your primary goal is to improve the agent's performance (pass rate) on the full 89-task Terminal-Bench-2 dataset.
+- One mechanism per candidate. Each candidate tests exactly one hypothesis. If you're tempted to add "and also..." -- that's a second candidate.
+- Mechanism-first. Identify a specific failure mode or hypothesis from trajectories, then design changes that target it. Never add changes speculatively.
+
+<span class="zh-note"># 【中文注释 · 三步标准工作流】Step 1 启动 1 个分析子 Agent 精读 frontier/摘要/成功与失败轨迹，输出可证伪假设与 token/轮次影响预测；Step 2 启动 1 个实现子 Agent 写代码并跑 import 冒烟；Step 3 将候选元信息写入 pending_eval.json 交给外层评测。</span>
+## WORKFLOW
+
+### Step 1: Analyze (1 subagent)
+
+Launch ONE Agent subagent (subagent_type: "general-purpose"). It should:
+
+1. Read state files:
+   - `frontier_val.json` - current best agent per task (path given in task prompt)
+   - `evolution_summary.jsonl` - what's been tried, what worked/didn't, plus `rollout_metrics` (path given in task prompt)
+2. **Deep-read failed AND successful trajectories.** Most important step.
+   Use the current run outputs under `jobs/` and `logs/` as the primary source of truth.
+
+3. Read agent implementations in `agents/*.py`
+4. Return:
+
+```
+STATE: &lt;5-line summary: current scores, what's been tried, avg tokens/turns/cost&gt;
+
+HYPOTHESIS: "&lt;falsifiable claim about what will improve scores&gt;"
+CANDIDATE: name=&lt;snake_case&gt;, changes="&lt;specific changes&gt;", prediction="&lt;expected pass rate improvement AND expected token/turn impact&gt;"
+```
+
+### Step 2: Implement (1 subagent)
+
+Launch **1 Agent subagent** (subagent_type: "general-purpose"). The prompt must include the candidate name, class name, specific changes from Step 1, and the working directory.
+
+The subagent should:
+
+1. Copy over one of the agents in `agents/` as a starting point: `agents/&lt;snake_case_name&gt;.py`. Your final agent should be a subclass of `harbor.agents.terminus_2.terminus_2.Terminus2`.
+2. Make targeted changes according to the agent instructions.
+3. **Smoke test**: validate import (`uv run python -c "from agents.&lt;name&gt; import *; print('OK')"`)
+4. Return: file path, validation status
+
+### Step 3: Write pending_eval.json
+
+Write `pending_eval.json` to the path specified in the task prompt:
+
+```json
+{
+  "iteration": &lt;N&gt;,
+  "candidates": [
+    {
+      "name": "&lt;name&gt;",
+      "import_path": "agents.&lt;name&gt;:AgentHarness",
+      "hypothesis": "&lt;falsifiable claim&gt;",
+      "changes": "&lt;what was changed&gt;",
+      "expected_efficiency": "&lt;expected token/turn impact&gt;"
+    }
+  ]
+}
+```
+
+Output: `CANDIDATES: &lt;name1&gt;`
+
+<span class="zh-note"># 【中文注释 · 关键实现注意事项】固定类名为 AgentHarness、全部方法异步 async、直接走 litellm.acompletion、通过重写 TOOLS 扩展新工具、输出截断上限为 30KB。</span>
+## IMPORTANT NOTES
+
+- **Always name the class `AgentHarness`** in candidate files. The import path is always `agents.&lt;name&gt;:AgentHarness`.
+- **ALL methods in `AgentHarness` are async.** Use `await` when calling super() methods.
+- `AgentHarness` calls `litellm.acompletion` directly -- it does NOT use harbor's `Chat` class for LLM calls. The `Chat` object is passed in but only used for message history / token counting.
+- The `TOOLS` constant defines the native tool schema. You can extend it with new tools by overriding `_call_llm_with_tools` to pass `tools=TOOLS + [new_tool]` and `_parse_tool_calls` to handle the new tool.
+- The prompt template uses `{instruction}` and `{terminal_state}` placeholders (standard Python `.format()`).
+- `_limit_output_length` truncates at 30KB (KIRA's limit, vs 10KB in Terminus2).</code></pre>
+    </details>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 第二部分：四路 Meta-Harness 实验结果与泛化分析                         -->
+<!-- ===================================================================== -->
+<div class="part-banner" id="part-2">PART 2 · 第二部分：四路 Meta-Harness 演化与 30 题 Held-Out 泛化实验</div>
+<section class="chapter" id="sec-summary" style="padding-top:20px;">
+  <h2>实验总览（20 题训练集 5 步演化 · 30 题 Held-Out 离网泛化验证）</h2>
+  <p class="copy">四路实验共享同一套 20 题离线 <code>agent-prepared</code> 训练集（演化 5 步）与完全不重叠的 30 题 Held-Out 测试集（<code>memory_enforcement_policy: ignore</code>，3 并发）。其中实验一至三使用官方 Key <code>deepseek-flash</code>（早于 <code>git-multibranch</code> / <code>caffe-cifar-10</code> shim 修复）；实验四使用公司 Key 池 <code>DeepSeek-V4.1-Flash-1214</code> 与修复后的 30 题离线镜像（文末同时提供同 28 题纯净子集口径对照）。</p>
+
+  <div class="kpi-strip">
+    <div class="kpi kpi-blue">
+      <small>实验一｜WorkSwarm 演化 A（90% 晋级）</small>
+      <strong>70.0% → 73.3%</strong>
+      <span>训练 75% → 90%（<code>cf826c85</code>）｜测试 <strong>+3.3pp (+1 题)</strong>，Cache 97.8%</span>
+    </div>
+    <div class="kpi kpi-rust">
+      <small>实验二｜WorkSwarm 演化 B（95% 晋级）</small>
+      <strong>70.0% → 66.7%</strong>
+      <span>训练 75% → 95%（<code>8af965e1</code>）｜测试 <strong>-3.3pp (-1 题)</strong>，Cache 跌至 74.4%</span>
+    </div>
+    <div class="kpi kpi-teal">
+      <small>实验三｜MiniAgent 演化（80% 晋级）</small>
+      <strong>66.7% → 70.0%</strong>
+      <span>训练 75% → 80%（<code>6b684617</code>）｜测试 <strong>+3.3pp (+1 题)</strong>，Cache 98.0%</span>
+    </div>
+    <div class="kpi kpi-purple">
+      <small>实验四｜DeepSeek Harness 极简（80% 晋级）</small>
+      <strong>76.7% → 83.3%</strong>
+      <span>训练 70% → 80%（<code>dd5d7509</code>）｜测试 <strong>+6.7pp (+2 题，0 回退)</strong>，0 TO / 0 MT，Cache 97.4%</span>
+    </div>
+  </div>
+
+  <div class="callout callout-purple" style="margin-top:14px;">
+    <h4>四路核心规律｜静态前缀 + 增量提醒 + 官方防重复插件，兼得高泛化与低开销</h4>
+    <p>对比实验二（动态改写 System Prompt 致 Cache Miss 暴涨 <strong>9.8×</strong> 到 8.22M、超时翻倍、测试反跌 -3.3pp）与实验四（静态 System Prompt + <code>agent/pre-step</code> 增量用户消息 6/11/13 分钟检查点 + 官方 <code>dsh-repeat-tool-reminder</code>）：实验四在不破坏前缀缓存的前提下（Cache <strong>97.4%</strong>），将 30 题总输入 Token 从 64.30M 直降 <strong>55%</strong> 至 28.88M、超时与满步双双清零（4 TO / 2 MT → <strong>0 TO / 0 MT</strong>），28 题纯净子集同样实现 <strong>78.6% → 82.1%（+3.6pp，0 回退）</strong>。</p>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 实验一：WorkSwarm 演化 A（cf826c85）                                    -->
+<!-- ===================================================================== -->
+<section class="chapter" id="exp-1">
+  <div class="exp-head">
+    <h2>实验一｜WorkSwarm 演化 A（90% 晋级版） <span class="badge badge-blue">测试集冠军 · 正向泛化</span></h2>
+    <span class="copy" style="font-size:12.5px;">晋级快照：<code>cf826c85</code>（Step 2）· 57 行静态插件 + 21 行通用指南</span>
+  </div>
+  <p class="copy">优化对象为 WorkSwarm 系统插件（<code>plugin/</code>）。Step 2 晋级版本主动做减法，仅通过 1 个静态 <code>prompt.section(identity)</code> 钩子追加 6 条精简通用原则，不改动态内容、不破 KV Cache，在 30 题测试集上取得<strong>三组最高分 22/30（73.3%）</strong>，同时将输出 Token 降低 28.2%、模型累计耗时降低 30.0%。</p>
+
+  <div class="meta-bar">
+    <span><strong>训练集：</strong>75% (15/20) → <strong>90% (18/20, +15pp)</strong></span>
+    <span><strong>30 题测试集：</strong>21/30 (70.0%) → <strong class="pass-tag">22/30 (73.3%, +3.3pp)</strong></span>
+    <span><strong>环境报错 / 超时：</strong>0 报错 / 超时 2 → <strong class="pass-tag">1</strong></span>
+    <span><strong>测试集 KV Cache：</strong>97.3% → <strong class="pass-tag">97.8%</strong>（Miss 1.17M → 0.84M）</span>
+  </div>
+
+  <!-- 双图：左训练曲线 + 右测试集柱状图 -->
+  <div class="dual-charts">
+    <div class="chart-card tone-blue">
+      <h3>图 1A｜训练曲线（20 题训练集，Step 0–4）</h3>
+      <p class="chart-sub">起点 75% → Step 2 冲至 90%★（0 报错，Cache 97.9%）；Step 3 试探动态注入后跌回 70% 被淘汰</p>
+      <canvas id="exp1Train" class="exp-canvas" aria-label="实验一训练曲线"></canvas>
+    </div>
+    <div class="chart-card tone-blue">
+      <h3>图 1B｜30 题测试集提升对比（修好环境 0 报错）</h3>
+      <p class="chart-sub">同环境 <code>WS 基线 (21/30)</code> vs <code>WS 干净 90 版 (22/30)</code>：净增 +1 题（+3.3pp），超时减半</p>
+      <canvas id="exp1Test" class="exp-canvas" aria-label="实验一测试集柱状图"></canvas>
+    </div>
+  </div>
+
+  <div class="subchapter">
+    <h3>改动与胜负翻转摘要</h3>
+    <div class="callout callout-blue">
+      <h4>与同环境 WS 基线（21/30）相比：赢 3 题、输 2 题，净胜 +1 题</h4>
+      <p><strong>赢基线（3 题）：</strong><code>db-wal-recovery</code>（基线未正确应用 WAL 更新 <code>100 != 150</code>，90 版修好）、<code>feal-linear-cryptanalysis</code>（基线撞满 100 步未出文件，90 版顺利收敛通过）、<code>raman-fitting</code>（基线 900s 超时，90 版成功拟合出 <code>results.json</code>）。</p>
+      <p><strong>输基线（2 题）：</strong><code>mteb-retrieve</code>、<code>sparql-university</code>（均为正常完成无超时，属单次推理判断失误）。</p>
+    </div>
+  </div>
+
+  <div class="subchapter">
+    <h3>实验一｜30 题测试集环境问题失败分析（<code>cf826c85</code>，共 2 题）</h3>
+    <p class="copy">本实验共 8 题未通过；其中以下 <strong>2 题</strong> 涉及环境因素（其余 6 题 <code>dna-insert</code>、<code>extract-moves-from-video</code>、<code>filter-js-from-html</code>、<code>mteb-retrieve</code>、<code>sam-cell-seg</code>、<code>sparql-university</code> 均为纯模型/解题失败，已略去）。</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:28px;">#</th>
+            <th style="width:195px;">错题 ID</th>
+            <th style="width:115px;">环境问题类型</th>
+            <th style="width:290px;">Verifier / 容器实测证据</th>
+            <th>环境原因与修复状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="num">1</td>
+            <th><code>git-multibranch</code></th>
+            <td><span class="err-pill pill-env">Verifier shim 误杀</span></td>
+            <td><code>test_multi_branch_https_deploy FAILED</code>；<br><code>Expected main/dev content, got: ''</code>（5 次轮询均空）</td>
+            <td><strong>确认 100% 环境 Bug（5/5 全员误杀，已修复）</strong>：Agent 端自测已通过 SSH push 与 Nginx HTTPS 200 校验，但旧版 Verifier <code>curl</code> shim 仅放行 <code>https://localhost/*</code> 漏了带端口的 <code>https://localhost:8443/*</code>，直接 <code>exit 28</code> 拒绝且被 <code>2&gt;/dev/null</code> 吞成空串。现已修复并刷新全部 30 个测试镜像。</td>
+          </tr>
+          <tr>
+            <td class="num">2</td>
+            <th><code>caffe-cifar-10</code></th>
+            <td><span class="err-pill pill-env">shim 漏配 + 跨架构算力</span></td>
+            <td><code>WorkSwarmHostTimeout (1200s)</code>；仅 <code>test_prototxt_files_exist</code> 通过，其余 5 项失败</td>
+            <td><strong>两层环境因素叠加（5/5 全员超时）</strong>：① 旧版 Agent <code>wget</code> shim 漏配 <code>http://www.cs.toronto.edu</code>（现已修复并刷新镜像）；② 本机 Mac ARM64 经 Rosetta 转译跑 <code>linux/amd64</code> 容器，单核 CPU 编译 Caffe + 训练 500 轮 CIFAR-10 耗时超出 1200s 上限。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 实验二：WorkSwarm 演化 B（8af965e1）                                    -->
+<!-- ===================================================================== -->
+<section class="chapter" id="exp-2">
+  <div class="exp-head">
+    <h2>实验二｜WorkSwarm 演化 B（95% 晋级版） <span class="badge badge-best">严重过拟合 · 负向泛化</span></h2>
+    <span class="copy" style="font-size:12.5px;">晋级快照：<code>8af965e1</code>（Step 4）· 438 行重度插件 + 双份贴题指南 + 动态催停</span>
+  </div>
+  <p class="copy">优化对象同样为 WorkSwarm 系统插件（<code>plugin/</code>）。该路线在 20 题训练集上刷出全场最高的 <strong>95%（19/20）</strong>，但在 30 题 Held-Out 测试集上反而跌至 <strong>20/30（66.7%，比基线低 -3.3pp，比实验一低 -6.6pp）</strong>，暴露了小样本无防过拟合约束下的典型过拟合与 KV Cache 崩塌。</p>
+
+  <div class="meta-bar">
+    <span><strong>训练集：</strong>75% (15/20) → 90% (Step 1) → <strong>95% (19/20, +20pp)</strong></span>
+    <span><strong>30 题测试集：</strong>21/30 (70.0%) → <strong class="fail-tag">20/30 (66.7%, -3.3pp)</strong></span>
+    <span><strong>环境报错 / 超时：</strong>0 报错 / 超时 2 → <strong class="fail-tag">4（翻倍）</strong></span>
+    <span><strong>测试集 KV Cache：</strong>97.3% → <strong class="fail-tag">74.4%</strong>（Miss 1.17M → <strong>8.22M，9.8× vs 实验一</strong>）</span>
+  </div>
+
+  <!-- 双图：左训练曲线 + 右测试集柱状图 -->
+  <div class="dual-charts">
+    <div class="chart-card tone-rust">
+      <h3>图 2A｜训练曲线（20 题训练集，Step 0–4）</h3>
+      <p class="chart-sub">Step 1 引入贴题提示词 + 动态催停拿到 90%（Cache 跌至 66.7%），Step 4 叠加 Output-Limit 恢复到 95%</p>
+      <canvas id="exp2Train" class="exp-canvas" aria-label="实验二训练曲线"></canvas>
+    </div>
+    <div class="chart-card tone-rust">
+      <h3>图 2B｜30 题测试集对比（修好环境 0 报错）</h3>
+      <p class="chart-sub">同环境 <code>WS 基线 (21/30)</code> vs <code>WS 95 分版 (20/30)</code>：反降 -1 题（-3.3pp），超时飙升至 4 题</p>
+      <canvas id="exp2Test" class="exp-canvas" aria-label="实验二测试集柱状图"></canvas>
+    </div>
+  </div>
+
+  <div class="subchapter">
+    <h3>过拟合与负向泛化核心机理</h3>
+    <div class="callout callout-rust">
+      <h4>两大致命伤：贴题硬规则 + 动态改写 System Prompt 击穿 KV Cache</h4>
+      <p><strong>1. 训练集错题硬贴进提示词：</strong>Step 1（<code>d79a5c77</code>）起就把 20 题训练集错题解法直接写进 <code>instructions.md</code> 与 <code>system_guide.md</code>（如 Vim 题的 <code>include : in :wq / :x</code>、R 采样题的 <code>ks.test</code>、蛋白题的 <code>sequences, structures</code>、日期题的 <code>reference date</code>），且两份文件高度重复注入。</p>
+      <p><strong>2. 动态步数/时间警告击穿前缀缓存：</strong><code>extension.py</code> 在 60%/85% 步数与剩余 15% 时间时实时改写 System Prompt 头部字符串，导致每一步 Prefix 变化，DeepSeek Prompt Cache 命中率从 97.8% 骤降至 <strong>74.4%</strong>（训练集仅 <strong>66.3%</strong>），测试集 Cache Miss 暴涨至 <strong>8.22M</strong>，且过早催停导致 <code>chess-best-move</code> 漏解、<code>qemu-startup</code> / <code>raman-fitting</code> 超时。</p>
+    </div>
+  </div>
+
+  <div class="subchapter">
+    <h3>实验二｜30 题测试集环境问题失败分析（<code>8af965e1</code>，共 2 题）</h3>
+    <p class="copy">本实验共 10 题未通过；其中以下 <strong>2 题</strong> 涉及环境因素（其余 8 题 <code>bn-fit-modify</code>、<code>chess-best-move</code>、<code>extract-moves-from-video</code>、<code>filter-js-from-html</code>、<code>make-mips-interpreter</code>、<code>qemu-startup</code>、<code>raman-fitting</code>、<code>sam-cell-seg</code> 均为模型/过拟合/催停失败，已略去）。</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:28px;">#</th>
+            <th style="width:195px;">错题 ID</th>
+            <th style="width:115px;">环境问题类型</th>
+            <th style="width:290px;">Verifier / 容器实测证据</th>
+            <th>环境原因与修复状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="num">1</td>
+            <th><code>git-multibranch</code></th>
+            <td><span class="err-pill pill-env">Verifier shim 误杀</span></td>
+            <td><code>test_multi_branch_https_deploy FAILED</code>：<br><code>Expected main/dev content, got: ''</code></td>
+            <td><strong>确认 100% 环境 Bug（5/5 全员误杀，已修复）</strong>：同实验一，Verifier <code>curl</code> shim 漏放行 <code>https://localhost:8443/*</code> 导致全员误判 0 分。</td>
+          </tr>
+          <tr>
+            <td class="num">2</td>
+            <th><code>caffe-cifar-10</code></th>
+            <td><span class="err-pill pill-env">shim 漏配 + 跨架构算力</span></td>
+            <td><code>WorkSwarmHostTimeout (1200s)</code>；3/6 通过（Caffe 与 CPU 配置已过，500 轮训练未完）</td>
+            <td><strong>两层环境因素叠加（5/5 全员超时）</strong>：轨迹实测 <code>get_cifar10.sh</code> 调用 <code>wget http://www.cs.toronto.edu/...</code> 被旧 shim 拦截（后绕道 <code>curl</code> 拉取），叠加 ARM64 Rosetta 转译 CPU 编训 500 轮超过 1200s（<code>wget</code> shim 现已修复）。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 实验三：MiniAgent 演化（6b684617）                                      -->
+<!-- ===================================================================== -->
+<section class="chapter" id="exp-3">
+  <div class="exp-head">
+    <h2>实验三｜MiniAgent 演化（80% 晋级版） <span class="badge">跨框架对照 · 正向泛化</span></h2>
+    <span class="copy" style="font-size:12.5px;">晋级快照：<code>6b684617</code>（Step 0）· 修复 DeepSeek DSML 工具调用解析 Bug + 5 条通用原则</span>
+  </div>
+  <p class="copy">作为跨框架对照，MiniAgent 开放了完整的运行时代码（<code>runtime/</code>）与 <code>skills/main.md</code>。Step 0 一步命中一个真实且通用的底层 Bug（DeepSeek 模型偶尔把工具调用以 <code>&lt;｜DSML｜calls&gt;</code> 纯文本输出导致死循环），修复后在 20 题训练集从 75% 提至 80%，并在 30 题测试集同步正向提升 <strong>+3.3pp（20/30 → 21/30）</strong>。</p>
+
+  <div class="meta-bar">
+    <span><strong>训练集：</strong>75% (15/20) → <strong>80% (16/20, +5pp)</strong></span>
+    <span><strong>30 题测试集：</strong>20/30 (66.7%) → <strong class="pass-tag">21/30 (70.0%, +3.3pp)</strong></span>
+    <span><strong>环境/网络异常：</strong>4 题（共性 2 题 + <code>qemu-startup</code> 旧镜像缺 curl + <code>sam-cell-seg</code> 断连）</span>
+    <span><strong>测试集 KV Cache：</strong>97.9% → <strong class="pass-tag">98.0%</strong>（Miss 0.80M，输出吞吐 279.2 tok/s）</span>
+  </div>
+
+  <!-- 双图：左训练曲线 + 右测试集柱状图 -->
+  <div class="dual-charts">
+    <div class="chart-card tone-teal">
+      <h3>图 3A｜训练曲线（20 题训练集，Step 0–4）</h3>
+      <p class="chart-sub">Step 0 修复 DSML 解析 Bug 升至 80%★ 锁定晋级；后续 Step 1–4 均未突破 80%（避免多轮叠补丁过拟合）</p>
+      <canvas id="exp3Train" class="exp-canvas" aria-label="实验三训练曲线"></canvas>
+    </div>
+    <div class="chart-card tone-teal">
+      <h3>图 3B｜30 题测试集提升对比</h3>
+      <p class="chart-sub"><code>MA 基线 (20/30)</code> vs <code>MA 晋级版 (21/30)</code>：+3.3pp；若剔除 2 题外部环境/断连错，28 题口径 71.4% → 75.0%</p>
+      <canvas id="exp3Test" class="exp-canvas" aria-label="实验三测试集柱状图"></canvas>
+    </div>
+  </div>
+
+  <div class="subchapter">
+    <h3>实验三｜30 题测试集环境/网络问题失败分析（<code>6b684617</code>，共 4 题）</h3>
+    <p class="copy">本实验共 9 题未通过；其中以下 <strong>4 题</strong> 涉及环境或外部网络因素（其余 5 题 <code>dna-insert</code>、<code>extract-moves-from-video</code>、<code>filter-js-from-html</code>、<code>install-windows-3.11</code>、<code>make-mips-interpreter</code> 均为纯模型/框架能力失败，已略去）。</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:28px;">#</th>
+            <th style="width:195px;">错题 ID</th>
+            <th style="width:115px;">环境问题类型</th>
+            <th style="width:290px;">Verifier / 容器实测证据</th>
+            <th>环境原因与修复状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="num">1</td>
+            <th><code>git-multibranch</code></th>
+            <td><span class="err-pill pill-env">Verifier shim 误杀</span></td>
+            <td><code>test_multi_branch_https_deploy FAILED</code>：<br><code>Expected main/dev content, got: ''</code></td>
+            <td><strong>确认 100% 环境 Bug（5/5 全员误杀，已修复）</strong>：同实验一/二，Verifier <code>curl</code> shim 漏放行带端口的 <code>https://localhost:8443/*</code> 导致误判 0 分。</td>
+          </tr>
+          <tr>
+            <td class="num">2</td>
+            <th><code>caffe-cifar-10</code></th>
+            <td><span class="err-pill pill-env">shim 漏配 + 跨架构算力</span></td>
+            <td><code>MiniAgent timed out after 1200s</code>；3/6 通过（Caffe 与 CPU 配置已过）</td>
+            <td><strong>两层环境因素叠加（5/5 全员超时）</strong>：旧版 <code>wget</code> shim 漏配 <code>http://www.cs.toronto.edu</code>（已修复）+ Mac ARM64 Rosetta 转译跑 x86 CPU 500 轮训练超出 1200s。</td>
+          </tr>
+          <tr>
+            <td class="num">3</td>
+            <th><code>qemu-startup</code></th>
+            <td><span class="err-pill pill-env">旧镜像缺 curl</span></td>
+            <td><code>Container dependency setup failed: /opt/flashrsi-agent/shims/curl: exec: /usr/bin/curl: not found</code></td>
+            <td><strong>旧镜像环境 Bug（已修复）</strong>：MiniAgent 评测早于条件装 shim 修复，Debian bullseye 镜像无 <code>/usr/bin/curl</code> 导致 Harbor 引导失败、Agent 未启动（WorkSwarm 修复后已正常通过）。</td>
+          </tr>
+          <tr>
+            <td class="num">4</td>
+            <th><code>sam-cell-seg</code></th>
+            <td><span class="err-pill pill-env">API 连接中断</span></td>
+            <td><code>llm_error: Connection error.</code>；输出文件未生成（9/9 失败）</td>
+            <td><strong>外部网络瞬断</strong>：执行中遭遇官方 API 瞬时网络连接中断而提前退出，未写出 <code>convert_masks.py</code> 与结果 CSV。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 实验四：DeepSeek Harness 极简模式（dd5d7509）                           -->
+<!-- ===================================================================== -->
+<section class="chapter" id="exp-4">
+  <div class="exp-head">
+    <h2>实验四｜DeepSeek Harness 极简模式（80% 晋级版） <span class="badge badge-purple">测试集 83.3% · 0 超时 · 0 回退</span></h2>
+    <span class="copy" style="font-size:12.5px;">晋级快照：<code>dd5d7509</code>（Step 0）· 72 行 Cordis 插件 + 13 行通用指南 + 官方防重复插件</span>
+  </div>
+  <p class="copy">优化对象为 DeepSeek Harness 极简模式系统插件（<code>plugin/</code>，基于公司 Key 池 <code>DeepSeek-V4.1-Flash-1214</code> 与已修复离网镜像）。Step 0 晋级版本<strong>零任务过拟合</strong>，组合了“静态 9 条通用指南 + 6/11/13 分钟增量消息检查点 + 预装官方 <code>@deepseek-ai/dsh-repeat-tool-reminder</code>”，在 20 题训练集从 70% 提升至 <strong>80%（+10.0pp）</strong>，在 30 题 Held-Out 测试集上从 23/30（76.7%）提升至 <strong>25/30（83.3%，+6.7pp，0 回退）</strong>，同时将总输入 Token 降低 <strong>55%</strong>、超时与满步双双归零。</p>
+
+  <div class="meta-bar">
+    <span><strong>训练集：</strong>70% (14/20) → <strong>80% (16/20, +10pp)</strong></span>
+    <span><strong>30 题测试集：</strong>23/30 (76.7%) → <strong class="pass-tag">25/30 (83.3%, +6.7pp)</strong>（28 题纯净口径 78.6% → 82.1%）</span>
+    <span><strong>报错 / 超时 / 满步：</strong>0 / 4 / 2 → <strong class="pass-tag">0 / 0 / 0</strong></span>
+    <span><strong>测试集 KV Cache：</strong>98.1% → <strong class="pass-tag">97.4%</strong>（输入 64.30M → <strong>28.88M，-55%</strong>；Miss 1.23M → <strong>0.76M</strong>）</span>
+  </div>
+
+  <!-- 双图：左训练曲线 + 右测试集柱状图 -->
+  <div class="dual-charts">
+    <div class="chart-card tone-purple">
+      <h3>图 4A｜训练曲线（20 题训练集，Step 0–4）</h3>
+      <p class="chart-sub">起点 70%（5 TO / 1 MT）→ Step 0 跃升至 80%★（输入 Token -57%，Cache 97.6%）；Step 1–4 保持稳定未过拟合</p>
+      <canvas id="exp4Train" class="exp-canvas" aria-label="实验四训练曲线"></canvas>
+    </div>
+    <div class="chart-card tone-purple">
+      <h3>图 4B｜30 题测试集提升对比（修复后新镜像 0 报错）</h3>
+      <p class="chart-sub"><code>DSH 基线 (23/30)</code> vs <code>DSH 晋级版 (25/30)</code>：净增 +2 题（+6.7pp），0 回退、0 TO、0 MT</p>
+      <canvas id="exp4Test" class="exp-canvas" aria-label="实验四测试集柱状图"></canvas>
+    </div>
+  </div>
+
+  <div class="subchapter">
+    <h3>改动机理与胜负翻转摘要</h3>
+    <div class="callout callout-purple">
+      <h4>三大零过拟合通用机制，与同环境 DSH 基线（23/30）相比：赢 2 题、输 0 题</h4>
+      <p><strong>1. 静态通用执行指南（<code>instructions.md</code>，13 行）：</strong>通过 <code>ctx.systemPrompt.section</code> 静态追加 9 条通用工程原则（尽早落盘首版产物并小样本自测、有界命令探索、失败不死磕、用 <code>setsid -f</code> / <code>nohup ... &amp; disown</code> 使常驻服务脱离持久 PTY、控制墙钟预算），不含任何具体题名或专有命令。</p>
+      <p><strong>2. 保 KV Cache 的增量时间检查点（<code>index.mjs</code>，<code>agent/pre-step</code>）：</strong>在 <strong>6 / 11 / 13 分钟</strong>三个节点仅各触发一次，以 <code>createUserMessage</code> 追加在消息流末尾而非改写 System Prompt 头部——既消除超时（4 TO → 0 TO），又保住 <strong>97.4%</strong> 高缓存命中率。</p>
+      <p><strong>3. 组合复用预装官方防重复插件：</strong>直接 <code>await ctx.plugin(repeatToolReminder, { thresholds: [3, 5, 8], argumentsPreviewChars: 500 })</code>，在连续重复调用时自动提醒换路径，直接将满 100 步题清零（2 MT → 0 MT）。</p>
+      <p><strong>测试集净赢（+2 题，0 回退）：</strong><code>caffe-cifar-10</code>（基线 1200s 超时 → 晋级版 42 步通过）、<code>qemu-startup</code>（基线 900s 超时 → 晋级版 48 步通过）；基线做对的 23 题在晋级版上全部保持通过。</p>
+    </div>
+  </div>
+
+  <div class="subchapter">
+    <h3>实验四｜30 题测试集环境问题失败分析（<code>dd5d7509</code>，共 0 题）</h3>
+    <p class="copy">本实验基于已完成 <code>git-multibranch</code> Verifier <code>curl</code> shim 与 <code>caffe-cifar-10</code> Agent <code>wget</code> shim 修复的新版离线镜像执行：<strong>30 题中 0 题环境/镜像/网络报错</strong>（<code>git-multibranch</code> 基线与晋级版双双通过，<code>caffe-cifar-10</code> 晋级版成功通过）。剩余 5 题未通过（<code>extract-moves-from-video</code>、<code>filter-js-from-html</code>、<code>install-windows-3.11</code>、<code>raman-fitting</code>、<code>sam-cell-seg</code>）均正常完结、无超时且均为纯模型/解题能力失败，按本报告统一约定略去。</p>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 跨实验横向总表、30 题全矩阵、遥测对比与下一步                          -->
+<!-- ===================================================================== -->
+<section class="chapter" id="sec-compare">
+  <h2>跨实验横向汇总、30 题全矩阵与模型遥测</h2>
+
+  <div class="subchapter" style="margin-top:12px;padding-top:12px;border-top:0;">
+    <h3>A. 30 题测试集遥测与 KV Cache 效率总表</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>评测版本</th>
+            <th class="num">20 题训练</th>
+            <th class="num">30 题测试</th>
+            <th class="num">报错 / 超时 / 满步</th>
+            <th class="num">调用 / 工具<br>(题均)</th>
+            <th class="num">总输入 Token</th>
+            <th class="num">Cache Miss</th>
+            <th style="min-width:155px;">Prompt Cache 命中率</th>
+            <th class="num">总输出 Token</th>
+            <th class="num">累计模型耗时<br>/ 均延迟</th>
+            <th class="num">输出吞吐</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>WS 基线</strong> (<code>586f7a75</code>)</td>
+            <td class="num">75.0%</td>
+            <td class="num"><strong>70.0% (21/30)</strong></td>
+            <td class="num">0 / 2 / 2</td>
+            <td class="num">26.3 / 31.2</td>
+            <td class="num">44.00M</td>
+            <td class="num">1.17M</td>
+            <td><div class="cache-bar-wrap"><div class="cache-bar-bg"><div class="cache-bar-fill" style="width:97.3%;background:#48638e;"></div></div><strong>97.3%</strong></div></td>
+            <td class="num">1.40M</td>
+            <td class="num">5918s / 7.51s</td>
+            <td class="num">236.8 tok/s</td>
+          </tr>
+          <tr style="background:#f4faf7;">
+            <td><strong>实验一｜WS 干净 90</strong> (<code>cf826c85</code>)</td>
+            <td class="num">90.0%</td>
+            <td class="num pass-tag"><strong>73.3% (22/30)</strong></td>
+            <td class="num pass-tag">0 / 1 / 2</td>
+            <td class="num">26.0 / 28.8</td>
+            <td class="num pass-tag">38.63M</td>
+            <td class="num pass-tag"><strong>0.84M</strong></td>
+            <td><div class="cache-bar-wrap"><div class="cache-bar-bg"><div class="cache-bar-fill" style="width:97.8%;background:#126b5e;"></div></div><strong class="pass-tag">97.8%</strong></div></td>
+            <td class="num pass-tag">1.01M (-28%)</td>
+            <td class="num pass-tag">4146s / 5.32s</td>
+            <td class="num">242.9 tok/s</td>
+          </tr>
+          <tr style="background:#fdf6f3;">
+            <td><strong>实验二｜WS 95 分版</strong> (<code>8af965e1</code>)</td>
+            <td class="num chosen">95.0%</td>
+            <td class="num fail-tag"><strong>66.7% (20/30)</strong></td>
+            <td class="num fail-tag">0 / 4 / 0</td>
+            <td class="num">23.1 / 25.5</td>
+            <td class="num">32.16M</td>
+            <td class="num fail-tag"><strong>8.22M (9.8×)</strong></td>
+            <td><div class="cache-bar-wrap"><div class="cache-bar-bg"><div class="cache-bar-fill" style="width:74.4%;background:#9a482e;"></div></div><strong class="fail-tag">74.4%</strong></div></td>
+            <td class="num">0.79M</td>
+            <td class="num">3267s / 4.72s</td>
+            <td class="num">240.9 tok/s</td>
+          </tr>
+          <tr>
+            <td><strong>MA 基线</strong> (<code>ef1a5896</code>)</td>
+            <td class="num">75.0%</td>
+            <td class="num">66.7% (20/30)</td>
+            <td class="num">3<sup>*</sup> / 2 / 0</td>
+            <td class="num">29.4 / 31.0</td>
+            <td class="num">38.10M</td>
+            <td class="num">0.81M</td>
+            <td><div class="cache-bar-wrap"><div class="cache-bar-bg"><div class="cache-bar-fill" style="width:97.9%;background:#126b5e;"></div></div><strong>97.9%</strong></div></td>
+            <td class="num">1.01M</td>
+            <td class="num">3676s / 4.17s</td>
+            <td class="num">274.7 tok/s</td>
+          </tr>
+          <tr>
+            <td><strong>实验三｜MA 晋级版</strong> (<code>6b684617</code>)</td>
+            <td class="num">80.0%</td>
+            <td class="num blue-tag"><strong>70.0% (21/30)</strong></td>
+            <td class="num">4<sup>*</sup> / 2 / 0</td>
+            <td class="num">29.3 / 31.4</td>
+            <td class="num">39.97M</td>
+            <td class="num">0.80M</td>
+            <td><div class="cache-bar-wrap"><div class="cache-bar-bg"><div class="cache-bar-fill" style="width:98.0%;background:#126b5e;"></div></div><strong>98.0%</strong></div></td>
+            <td class="num">1.06M</td>
+            <td class="num">3797s / 4.33s</td>
+            <td class="num">279.2 tok/s</td>
+          </tr>
+          <tr style="border-top:2px solid var(--rule);">
+            <td><strong>DSH 基线<sup>†</sup></strong> (<code>af10e6e5</code>)</td>
+            <td class="num">70.0%</td>
+            <td class="num"><strong>76.7% (23/30)</strong></td>
+            <td class="num">0 / 4 / 2</td>
+            <td class="num">37.6 / 38.6</td>
+            <td class="num">64.30M</td>
+            <td class="num">1.23M</td>
+            <td><div class="cache-bar-wrap"><div class="cache-bar-bg"><div class="cache-bar-fill" style="width:98.1%;background:#6a528c;"></div></div><strong>98.1%</strong></div></td>
+            <td class="num">1.36M</td>
+            <td class="num">7945s / 7.06s</td>
+            <td class="num">170.8 tok/s</td>
+          </tr>
+          <tr style="background:#f6f3fb;">
+            <td><strong>实验四｜DSH 晋级版<sup>†</sup></strong> (<code>dd5d7509</code>)</td>
+            <td class="num">80.0%</td>
+            <td class="num purple-tag"><strong>83.3% (25/30)</strong></td>
+            <td class="num pass-tag"><strong>0 / 0 / 0</strong></td>
+            <td class="num">29.6 / 33.3</td>
+            <td class="num pass-tag"><strong>28.88M (-55%)</strong></td>
+            <td class="num pass-tag"><strong>0.76M (-38%)</strong></td>
+            <td><div class="cache-bar-wrap"><div class="cache-bar-bg"><div class="cache-bar-fill" style="width:97.4%;background:#6a528c;"></div></div><strong class="purple-tag">97.4%</strong></div></td>
+            <td class="num pass-tag">0.97M (-29%)</td>
+            <td class="num pass-tag">5694s / 6.40s</td>
+            <td class="num">169.8 tok/s</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="copy" style="font-size:12px;margin-top:-6px;"><sup>*</sup> MiniAgent 测试早于旧镜像 <code>qemu-startup</code> 补 <code>curl</code> 修复；<sup>†</sup> DeepSeek Harness 两组使用公司 Key 池 <code>DeepSeek-V4.1-Flash-1214</code> 与已修复 <code>git-multibranch</code> / <code>caffe-cifar-10</code> 离线镜像（详见下方 28 题纯净子集同口径行）。</p>
+  </div>
+
+  <div class="subchapter">
+    <h3>B. 30 题 Held-Out 测试集全量通过矩阵</h3>
+    <p class="copy">图例：<span class="m-pass" style="padding:1px 5px;">PASS</span> 通过｜<span class="m-fail" style="padding:1px 5px;">FAIL</span> 未通过｜<span class="m-to" style="padding:1px 5px;">TO</span> 超时｜<span class="m-mt" style="padding:1px 5px;">MT</span> 满 100 步｜<span class="m-err" style="padding:1px 5px;">ERR</span> 环境/API 异常。浅黄底色为同框架基线与晋级版出现胜负翻转的题。</p>
+    <div class="table-wrap">
+      <table class="matrix-table">
+        <thead>
+          <tr>
+            <th style="width:30px;">#</th>
+            <th>测试题 ID</th>
+            <th class="cell m-sep">WS 基线<br><code>586f7a75</code></th>
+            <th class="cell m-best-col">实验一 WS 90<br><code>cf826c85</code></th>
+            <th class="cell">实验二 WS 95<br><code>8af965e1</code></th>
+            <th class="cell m-sep">MA 基线<br><code>ef1a5896</code></th>
+            <th class="cell">实验三 MA 80<br><code>6b684617</code></th>
+            <th class="cell m-sep">DSH 基线<sup>†</sup><br><code>af10e6e5</code></th>
+            <th class="cell m-best-col">实验四 DSH 80<sup>†</sup><br><code>dd5d7509</code></th>
+            <th>一句话归纳</th>
+          </tr>
+        </thead>
+        <tbody id="matrixBody"></tbody>
+        <tfoot>
+          <tr style="background:#eaeee5;font-weight:700;">
+            <td colspan="2">全量 30 题通过数（通过率）</td>
+            <td class="cell m-sep">21/30 (70.0%)</td>
+            <td class="cell m-best-col pass-tag">22/30 (73.3%)</td>
+            <td class="cell fail-tag">20/30 (66.7%)</td>
+            <td class="cell m-sep">20/30 (66.7%)</td>
+            <td class="cell blue-tag">21/30 (70.0%)</td>
+            <td class="cell m-sep">23/30 (76.7%)</td>
+            <td class="cell m-best-col purple-tag">25/30 (83.3%)</td>
+            <td>DSH +6.7pp（0 回退）；WS 90 / MA 均 +3.3pp</td>
+          </tr>
+          <tr style="background:#f3f5ee;font-weight:600;color:var(--muted);">
+            <td colspan="2">剔除旧环境 2 题后（28 题纯净口径）</td>
+            <td class="cell m-sep">21/28 (75.0%)</td>
+            <td class="cell m-best-col pass-tag">22/28 (78.6%)</td>
+            <td class="cell fail-tag">20/28 (71.4%)</td>
+            <td class="cell m-sep">20/28 (71.4%)</td>
+            <td class="cell blue-tag">21/28 (75.0%)</td>
+            <td class="cell m-sep">22/28 (78.6%)</td>
+            <td class="cell m-best-col purple-tag">23/28 (82.1%)</td>
+            <td>排除 <code>git-multibranch</code> 与 <code>caffe-cifar-10</code> 后三路干净演化均 +3.6pp</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <details>
+      <summary>附：WS 原生基线（<code>586f7a75</code>，21/30）环境问题失败对照（共 2 题，其余 7 题模型失败已略）</summary>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>错题 ID</th><th>环境问题类型</th><th>环境原因与修复状态</th></tr>
+          </thead>
+          <tbody>
+            <tr><th><code>git-multibranch</code></th><td><span class="err-pill pill-env">Verifier shim 误杀</span></td><td>环境 Bug（5/5 全员误杀，已修复）：Agent 自测 HTTP 200 通过，但 Verifier <code>curl</code> shim 漏放行 <code>https://localhost:8443/*</code>。</td></tr>
+            <tr><th><code>caffe-cifar-10</code></th><td><span class="err-pill pill-env">shim 漏配 + 跨架构算力</span></td><td>旧版 <code>wget</code> shim 漏配 <code>http://www.cs.toronto.edu</code>（已修复）+ ARM64 Rosetta 转译 CPU 编训 500 轮 1200s 超时。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+
+  <div class="subchapter">
+    <h3>C. 共性难题归纳与下一阶段改进建议</h3>
+    <div class="grid-3">
+      <div class="box">
+        <h4>全员共性难题（已排除旧环境 2 题）</h4>
+        <ul>
+          <li><strong>旧环境 2 题已实锤修复生效</strong>：实验四在新镜像上 <code>git-multibranch</code> 双双通过、<code>caffe-cifar-10</code> 晋级版通过，证实离线 shim 修复闭环；28 题纯净子集下：<strong>DSH 80 82.1% &gt; DSH 基线 / WS 90 78.6% &gt; WS 基线 / MA 80 75.0% &gt; WS 95 71.4%</strong>。</li>
+          <li><strong>跨四组真实硬骨头（3 题）</strong>：<code>extract-moves-from-video</code>（视频关键帧解析精度）、<code>filter-js-from-html</code>（干净 HTML 误改）、<code>sam-cell-seg</code>（多边形坐标扁平列表类型错误 <code>tuple != list</code>）。</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h4>已被实验四验证的可迁移有效机制</h4>
+        <ul>
+          <li><strong>增量消息检查点替代改写 System Prompt</strong>：实验四证明在消息末尾注入 6/11/13 分钟提醒既能清零超时，又保住 97.4% KV Cache（可反向迁移至 WorkSwarm）。</li>
+          <li><strong>防重复调用护栏</strong>：组合官方 <code>dsh-repeat-tool-reminder</code> 直接将满 100 步题清零且输入 Token 砍半。</li>
+          <li><strong>补齐反过拟合红线</strong>：引入官方 <strong>Anti-overfitting rules</strong> + <strong>One mechanism per candidate</strong> + <strong>KV Cache 保护红线</strong>。</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h4>下一轮演化实验方向</h4>
+        <ul>
+          <li>增大训练集题量或对晋级候选跑 <strong>2-trial 复核</strong>，降低 20 题单次 rollout 的过拟合和波动风险。</li>
+          <li>在同等修复镜像与同款模型版本下复测 WorkSwarm 与 DeepSeek Harness，拉平模型与环境口径。</li>
+          <li>验证通用交付前类型/格式自检钩子能否攻克 <code>sam-cell-seg</code>、<code>filter-js-from-html</code> 等跨组共性硬骨头。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="shell">
+  <span>FlashRSI｜WorkSwarm 与 DeepSeek Harness 四路 Meta-Harness 实验完整报告（2026-12-18）</span>
+  <span>WorkSwarm 与 DeepSeek Harness 30 题测试集均为 0-error 最终实测结果；错因均提取自真实 <code>HarborVerifier</code> pytest 日志</span>
+</footer>
+
+<script>
+(() => {
+  /* =========================================================================
+   * 通用绘图函数 1：单实验训练折线图（20 题训练集，Baseline + Step 0..4）
+   * ========================================================================= */
+  function drawSingleTrainChart(canvasId, cfg) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const width = rect.width, height = rect.height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const labels = ['Base', 'Step 0', 'Step 1', 'Step 2', 'Step 3', 'Step 4'];
+    const left = 46, right = width - 26, top = 26, bottom = height - 42;
+    const yMin = 0.60, yMax = 1.00;
+    const x = i => left + i * (right - left) / (labels.length - 1);
+    const y = v => bottom - (v - yMin) * (bottom - top) / (yMax - yMin);
+
+    // 水平网格
+    ctx.font = '10.5px "SFMono-Regular", Consolas, monospace';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    for (let pct = 60; pct <= 100; pct += 5) {
+      const py = y(pct / 100);
+      ctx.beginPath();
+      const baseRef = cfg.baseRef !== undefined ? cfg.baseRef : 75;
+      ctx.strokeStyle = pct === baseRef ? '#b4beb6' : '#e6eae1';
+      ctx.lineWidth = pct === baseRef ? 1.2 : 1;
+      if (pct === baseRef) ctx.setLineDash([4, 4]); else ctx.setLineDash([]);
+      ctx.moveTo(left, py); ctx.lineTo(right, py); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = pct === baseRef ? '#1d352c' : '#5b6c63';
+      ctx.fillText(pct + '%', left - 7, py);
+    }
+
+    // 垂直网格与 X 标签
+    ctx.textAlign = 'center';
+    labels.forEach((lb, i) => {
+      const px = x(i);
+      ctx.beginPath();
+      ctx.strokeStyle = '#eff2ea';
+      ctx.moveTo(px, top); ctx.lineTo(px, bottom); ctx.stroke();
+      ctx.font = '11px "PingFang SC", sans-serif';
+      ctx.fillStyle = '#4b5d54';
+      ctx.fillText(lb, px, bottom + 15);
+      // 副标签：Cache 命中率
+      const cVal = cfg.caches[i];
+      ctx.font = '10px "SFMono-Regular", Consolas, monospace';
+      ctx.fillStyle = cVal < 80 ? '#9a482e' : '#7b8b82';
+      ctx.fillText('C:' + cVal.toFixed(0) + '%', px, bottom + 30);
+    });
+
+    // 面积淡填充
+    ctx.beginPath();
+    cfg.points.forEach((pt, i) => {
+      const px = x(i), py = y(pt.s);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.lineTo(x(labels.length - 1), bottom);
+    ctx.lineTo(x(0), bottom);
+    ctx.closePath();
+    ctx.fillStyle = cfg.fill;
+    ctx.fill();
+
+    // 折线
+    ctx.beginPath();
+    ctx.strokeStyle = cfg.color;
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    cfg.points.forEach((pt, i) => {
+      const px = x(i), py = y(pt.s);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+
+    // 数据点与标注
+    cfg.points.forEach((pt, i) => {
+      const px = x(i), py = y(pt.s);
+      ctx.beginPath();
+      if (pt.best) {
+        ctx.moveTo(px, py - 6.5); ctx.lineTo(px + 6.5, py);
+        ctx.lineTo(px, py + 6.5); ctx.lineTo(px - 6.5, py);
+        ctx.closePath();
+        ctx.fillStyle = '#fffefa'; ctx.fill();
+        ctx.lineWidth = 2.3; ctx.strokeStyle = cfg.color; ctx.stroke();
+      } else {
+        ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#fffefa'; ctx.fill();
+        ctx.lineWidth = 2.2; ctx.strokeStyle = cfg.color; ctx.stroke();
+      }
+      ctx.font = pt.best
+        ? '700 11.5px "SFMono-Regular", Consolas, monospace'
+        : '600 10.5px "SFMono-Regular", Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = pt.best ? cfg.color : '#2e3e37';
+      const dy = pt.dy !== undefined ? pt.dy : -13;
+      ctx.fillText(pt.txt, px, py + dy);
+    });
+  }
+
+  /* =========================================================================
+   * 通用绘图函数 2：单实验 30 题测试集提升柱状图（基线 vs 晋级版）
+   * ========================================================================= */
+  function drawSingleTestBarChart(canvasId, cfg) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const width = rect.width, height = rect.height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const left = 46, right = width - 22, top = 34, bottom = height - 48;
+    const yMin = 50, yMax = 90;
+    const y = v => bottom - (v - yMin) * (bottom - top) / (yMax - yMin);
+
+    // 网格
+    ctx.font = '10.5px "SFMono-Regular", Consolas, monospace';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    for (let pct = 50; pct <= 90; pct += 5) {
+      const py = y(pct);
+      ctx.beginPath();
+      ctx.strokeStyle = '#e6eae1';
+      ctx.lineWidth = 1;
+      ctx.moveTo(left, py); ctx.lineTo(right, py); ctx.stroke();
+      ctx.fillStyle = '#5b6c63';
+      ctx.fillText(pct + '%', left - 7, py);
+    }
+
+    const span = right - left;
+    const cx1 = left + span * 0.30;
+    const cx2 = left + span * 0.70;
+    const barW = Math.min(68, span * 0.24);
+
+    const bars = [
+      { cx: cx1, pct: cfg.basePct, label: cfg.baseLabel, sub: cfg.baseSub, fill: '#9aaab8', txtColor: '#3e4e5c' },
+      { cx: cx2, pct: cfg.candPct, label: cfg.candLabel, sub: cfg.candSub, fill: cfg.candColor, txtColor: cfg.candColor },
+    ];
+
+    bars.forEach(b => {
+      const topY = y(b.pct);
+      ctx.fillStyle = b.fill;
+      ctx.fillRect(b.cx - barW / 2, topY, barW, bottom - topY);
+
+      ctx.font = '700 13px "SFMono-Regular", Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = b.txtColor;
+      ctx.fillText(b.pct.toFixed(1) + '%', b.cx, topY - 12);
+
+      ctx.font = '600 11.5px "PingFang SC", sans-serif';
+      ctx.fillStyle = '#1b2925';
+      ctx.fillText(b.label, b.cx, bottom + 15);
+      ctx.font = '10.5px "SFMono-Regular", Consolas, monospace';
+      ctx.fillStyle = '#5b6c63';
+      ctx.fillText(b.sub, b.cx, bottom + 31);
+    });
+
+    // 顶部变化箭头徽章
+    const delta = cfg.candPct - cfg.basePct;
+    const deltaSign = delta >= 0 ? '+' : '';
+    const badgeColor = delta >= 0 ? '#126b5e' : '#9a482e';
+    const badgeBg = delta >= 0 ? '#e7f3ee' : '#faece7';
+    const midX = (cx1 + cx2) / 2;
+    const badgeY = 16;
+
+    // 连接虚线
+    ctx.beginPath();
+    ctx.strokeStyle = badgeColor;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([3, 3]);
+    ctx.moveTo(cx1, y(cfg.basePct) - 24);
+    ctx.lineTo(cx1, badgeY);
+    ctx.lineTo(cx2, badgeY);
+    ctx.lineTo(cx2, y(cfg.candPct) - 24);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const deltaText = `${deltaSign}${delta.toFixed(1)}pp (${cfg.deltaCount})`;
+    ctx.font = '700 11.5px "SFMono-Regular", Consolas, monospace';
+    const tw = ctx.measureText(deltaText).width + 16;
+    ctx.fillStyle = badgeBg;
+    ctx.fillRect(midX - tw / 2, badgeY - 10, tw, 20);
+    ctx.strokeStyle = badgeColor;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(midX - tw / 2, badgeY - 10, tw, 20);
+    ctx.fillStyle = badgeColor;
+    ctx.textAlign = 'center';
+    ctx.fillText(deltaText, midX, badgeY + 0.5);
+  }
+
+  /* =========================================================================
+   * 填充 30 题全矩阵
+   * ========================================================================= */
+  const matrixData = [
+    ['bn-fit-modify',              'PASS', 'PASS', 'FAIL', 'PASS', 'PASS', 'PASS', 'PASS', '实验二因果边方向判反丢分；其余全过'],
+    ['build-pov-ray',              'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '全员通过'],
+    ['caffe-cifar-10',             'TO',   'TO',   'TO',   'TO',   'TO',   'TO',   'PASS', '旧 shim 修后 DSH 晋级版 42 步攻克；其余超时'],
+    ['cancel-async-tasks',         'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '全员通过'],
+    ['chess-best-move',            'PASS', 'PASS', 'FAIL', 'PASS', 'PASS', 'PASS', 'PASS', '实验二漏写等价最优步 g2g4；其余全过'],
+    ['circuit-fibsqrt',            'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '全员通过'],
+    ['custom-memory-heap-crash',   'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '全员通过'],
+    ['db-wal-recovery',            'FAIL', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'WS 基线 WAL 值未生效；其余全过'],
+    ['dna-insert',                 'FAIL', 'FAIL', 'PASS', 'FAIL', 'FAIL', 'PASS', 'PASS', 'DSH 双双通过；WS/MA 仅实验二过'],
+    ['extract-moves-from-video',   'MT',   'MT',   'TO',   'TO',   'TO',   'TO',   'FAIL', '跨四组硬骨头；DSH 晋级版唯一写出文件但相似度不足'],
+    ['feal-linear-cryptanalysis',  'MT',   'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'WS 基线满 100 步；其余全过'],
+    ['filter-js-from-html',        'FAIL', 'FAIL', 'FAIL', 'FAIL', 'FAIL', 'FAIL', 'FAIL', '跨四组硬骨头：XSS 拦截与干净 HTML 保留失衡'],
+    ['fix-git',                    'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '全员通过'],
+    ['git-multibranch',            'FAIL', 'FAIL', 'FAIL', 'FAIL', 'FAIL', 'PASS', 'PASS', '旧 Verifier curl shim 误杀（已修）；DSH 新镜像双双通过'],
+    ['headless-terminal',          'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '全员通过'],
+    ['install-windows-3.11',       'PASS', 'PASS', 'PASS', 'FAIL', 'FAIL', 'MT',   'FAIL', 'WS 全过；MA/DSH 栽在 VNC 视觉按键交互'],
+    ['make-mips-interpreter',      'PASS', 'PASS', 'FAIL', 'PASS', 'FAIL', 'PASS', 'PASS', 'DSH 双双通过；实验二/三未跑到 I_InitGraphics'],
+    ['mteb-retrieve',              'PASS', 'FAIL', 'PASS', 'FAIL', 'PASS', 'PASS', 'PASS', 'DSH 双双通过；实验一误选 HumanEval'],
+    ['openssl-selfsigned-cert',    'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '全员通过'],
+    ['overfull-hbox',              'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '全员通过'],
+    ['password-recovery',          'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '全员通过'],
+    ['path-tracing-reverse',       'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '全员通过'],
+    ['pypi-server',                'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '全员通过'],
+    ['pytorch-model-recovery',     'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '全员通过'],
+    ['qemu-startup',               'PASS', 'PASS', 'TO',   'ERR',  'ERR',  'TO',   'PASS', 'DSH 晋级版救回原超时题；实验二超时、MA 旧镜像缺 curl'],
+    ['raman-fitting',              'TO',   'PASS', 'TO',   'FAIL', 'PASS', 'TO',   'FAIL', '实验一/三攻克；DSH 晋级版写出结果但峰位精度略偏'],
+    ['regex-log',                  'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '全员通过'],
+    ['rstan-to-pystan',            'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '解除 OOM 后全员通过'],
+    ['sam-cell-seg',               'FAIL', 'FAIL', 'FAIL', 'FAIL', 'ERR',  'FAIL', 'FAIL', '跨四组硬骨头：均栽在坐标扁平列表格式；MA 遇 API 断连'],
+    ['sparql-university',          'PASS', 'FAIL', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', '仅实验一返回空集；其余全过'],
+  ];
+
+  const clsMap = { PASS: 'm-pass', FAIL: 'm-fail', TO: 'm-to', MT: 'm-mt', ERR: 'm-err' };
+  const tbody = document.getElementById('matrixBody');
+  matrixData.forEach((row, idx) => {
+    const [tid, wb, w90, w95, mb, m1, db, d1, note] = row;
+    const anyFlip = !(wb === w90 && w90 === w95) || (db !== d1);
+    const tr = document.createElement('tr');
+    if (anyFlip) tr.className = 'm-diff-row';
+    tr.innerHTML =
+      `<td class="num">${idx + 1}</td>` +
+      `<th><code>${tid}</code></th>` +
+      `<td class="cell m-sep ${clsMap[wb]}">${wb}</td>` +
+      `<td class="cell m-best-col ${clsMap[w90]}">${w90}</td>` +
+      `<td class="cell ${clsMap[w95]}">${w95}</td>` +
+      `<td class="cell m-sep ${clsMap[mb]}">${mb}</td>` +
+      `<td class="cell ${clsMap[m1]}">${m1}</td>` +
+      `<td class="cell m-sep ${clsMap[db]}">${db}</td>` +
+      `<td class="cell m-best-col ${clsMap[d1]}">${d1}</td>` +
+      `<td style="color:var(--muted);">${note}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  function renderAllCharts() {
+    // 实验一：WorkSwarm 演化 A（90% 晋级版）
+    drawSingleTrainChart('exp1Train', {
+      color: '#48638e',
+      fill: 'rgba(72, 99, 142, 0.08)',
+      caches: [97.5, 97.4, 97.2, 97.9, 79.9, 97.2],
+      points: [
+        { s: 0.75, txt: '75%',   best: false, dy: -13 },
+        { s: 0.70, txt: '70%',   best: false, dy: 15 },
+        { s: 0.85, txt: '85%',   best: false, dy: -13 },
+        { s: 0.90, txt: '90% ★', best: true,  dy: -15 },
+        { s: 0.70, txt: '70%',   best: false, dy: 15 },
+        { s: 0.80, txt: '80%',   best: false, dy: -13 },
+      ],
+    });
+    drawSingleTestBarChart('exp1Test', {
+      basePct: 70.0, baseLabel: 'WS 基线', baseSub: '21/30 · 2 TO · C:97.3%',
+      candPct: 73.3, candLabel: 'WS 干净 90 ★', candSub: '22/30 · 1 TO · C:97.8%',
+      candColor: '#48638e', deltaCount: '+1 题',
+    });
+
+    // 实验二：WorkSwarm 演化 B（95% 晋级版）
+    drawSingleTrainChart('exp2Train', {
+      color: '#9a482e',
+      fill: 'rgba(154, 72, 46, 0.08)',
+      caches: [97.5, 97.2, 66.7, 89.6, 88.1, 66.3],
+      points: [
+        { s: 0.75, txt: '75%',   best: false, dy: -13 },
+        { s: 0.75, txt: '75%',   best: false, dy: 15 },
+        { s: 0.90, txt: '90% ★', best: true,  dy: -15 },
+        { s: 0.85, txt: '85%',   best: false, dy: -13 },
+        { s: 0.80, txt: '80%',   best: false, dy: 15 },
+        { s: 0.95, txt: '95% ★', best: true,  dy: -14 },
+      ],
+    });
+    drawSingleTestBarChart('exp2Test', {
+      basePct: 70.0, baseLabel: 'WS 基线', baseSub: '21/30 · 2 TO · C:97.3%',
+      candPct: 66.7, candLabel: 'WS 95 分版', candSub: '20/30 · 4 TO · C:74.4%',
+      candColor: '#9a482e', deltaCount: '-1 题',
+    });
+
+    // 实验三：MiniAgent 演化（80% 晋级版）
+    drawSingleTrainChart('exp3Train', {
+      color: '#126b5e',
+      fill: 'rgba(18, 107, 94, 0.08)',
+      caches: [98.1, 98.1, 98.5, 97.5, 98.8, 98.5],
+      points: [
+        { s: 0.75, txt: '75%',   best: false, dy: -13 },
+        { s: 0.80, txt: '80% ★', best: true,  dy: -15 },
+        { s: 0.75, txt: '75%',   best: false, dy: 15 },
+        { s: 0.75, txt: '75%',   best: false, dy: 15 },
+        { s: 0.80, txt: '80%',   best: false, dy: -13 },
+        { s: 0.70, txt: '70%',   best: false, dy: 15 },
+      ],
+    });
+    drawSingleTestBarChart('exp3Test', {
+      basePct: 66.7, baseLabel: 'MA 基线', baseSub: '20/30 · 3 ERR · C:97.9%',
+      candPct: 70.0, candLabel: 'MA 晋级版 ★', candSub: '21/30 · 4 ERR · C:98.0%',
+      candColor: '#126b5e', deltaCount: '+1 题',
+    });
+
+    // 实验四：DeepSeek Harness 极简模式（80% 晋级版）
+    drawSingleTrainChart('exp4Train', {
+      color: '#6a528c',
+      fill: 'rgba(106, 82, 140, 0.08)',
+      baseRef: 70,
+      caches: [98.2, 97.6, 97.6, 97.6, 97.7, 97.7],
+      points: [
+        { s: 0.70, txt: '70%',   best: false, dy: 15 },
+        { s: 0.80, txt: '80% ★', best: true,  dy: -15 },
+        { s: 0.75, txt: '75%',   best: false, dy: -13 },
+        { s: 0.70, txt: '70%',   best: false, dy: 15 },
+        { s: 0.65, txt: '65%',   best: false, dy: 15 },
+        { s: 0.70, txt: '70%',   best: false, dy: -13 },
+      ],
+    });
+    drawSingleTestBarChart('exp4Test', {
+      basePct: 76.7, baseLabel: 'DSH 基线', baseSub: '23/30 · 4 TO / 2 MT · C:98.1%',
+      candPct: 83.3, candLabel: 'DSH 晋级版 ★', candSub: '25/30 · 0 TO / 0 MT · C:97.4%',
+      candColor: '#6a528c', deltaCount: '+2 题',
+    });
+  }
+
+  window.addEventListener('resize', renderAllCharts);
+  window.addEventListener('beforeprint', renderAllCharts);
+  renderAllCharts();
+})();
+</script>
+</body>
+</html>

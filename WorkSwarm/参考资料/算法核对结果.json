@@ -1,0 +1,12 @@
+{
+  "source_commit": "4d11bb88977f736504e56ed041c9961bfaa9f99b",
+  "scope": "直接加载 scorecard.py 的纯函数；教学输入；未调用模型或优化引擎",
+  "results": {
+    "relative_minimize_baseline": 0.5,
+    "relative_minimize_half": 0.6666666666666666,
+    "relative_maximize_double": 0.6666666666666666,
+    "default_solved_threshold": 0.999,
+    "weighted_sum": 0.7000000000000001,
+    "constraint_violation_count": 1
+  }
+}

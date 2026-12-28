@@ -1,0 +1,33 @@
+{
+  "statement": "Normalize whitespace correctly; preserve words and return an empty string for empty input.",
+  "entrypoint": "candidate.py",
+  "iterations": 2,
+  "workers": 1,
+  "reply_format": "files",
+  "script": "\"\"\"Candidate interface: define normalize(text: str) -> str in the candidate file.\nNormalize whitespace by trimming boundaries and collapsing runs to one ASCII space.\nThe function must return an empty string for empty input. Do not modify the input.\n\"\"\"\nimport importlib.util\nimport json\nimport os\nimport traceback\nfrom pathlib import Path\n\nCASES = [\n    (\"alpha\", \"alpha\"),\n    (\"  alpha  \", \"alpha\"),\n    (\"alpha   beta\", \"alpha beta\"),\n    (\"alpha\\tbeta\", \"alpha beta\"),\n    (\" beta \", \"beta\"),\n    (\"\", \"\"),\n    (\"alpha\\nbeta\", \"alpha beta\"),\n    (\" alpha   beta \", \"alpha beta\"),\n]\n\ndef main():\n    ids = [int(x) for x in os.environ[\"SCIENCE_AGENT_SHARDS\"].split(\",\") if x]\n    problems = []\n    passed = 0\n    module = None\n    try:\n        spec = importlib.util.spec_from_file_location(\"teaching_candidate\", os.environ[\"SCIENCE_AGENT_CANDIDATE\"])\n        module = importlib.util.module_from_spec(spec)\n        spec.loader.exec_module(module)\n    except Exception:\n        problems.append(traceback.format_exc())\n    if module is not None:\n        for i in ids:\n            text, expected = CASES[i]\n            try:\n                actual = module.normalize(text)\n                if actual == expected:\n                    passed += 1\n                else:\n                    problems.append(f\"case {i}: expected {expected!r}, got {actual!r}\")\n            except Exception:\n                problems.append(f\"case {i}: \" + traceback.format_exc())\n    result = {\"valid\": True, \"metrics\": {\"pass_rate\": passed / len(ids) if ids else 0.0}, \"error\": \"\\n\".join(problems)}\n    Path(os.environ[\"SCIENCE_AGENT_RESULT\"]).write_text(json.dumps(result))\n\nif __name__ == \"__main__\":\n    main()\n",
+  "scorecard": {
+    "aggregate": "weighted_sum",
+    "solvedThreshold": 0.95,
+    "criteria": [
+      {
+        "id": "pass_rate",
+        "name": "Exact match rate",
+        "weight": 1,
+        "direction": "maximize",
+        "normalize": {
+          "kind": "identity"
+        },
+        "measure": {
+          "kind": "custom_script",
+          "split": {
+            "rolloutShards": 2,
+            "gateShards": 4,
+            "testShards": 2,
+            "seed": 0
+          }
+        }
+      }
+    ],
+    "constraints": []
+  }
+}

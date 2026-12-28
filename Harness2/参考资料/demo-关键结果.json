@@ -1,0 +1,166 @@
+[
+  {
+    "k": 1,
+    "task": "ledger-1",
+    "mode": "agg",
+    "label": "agg1",
+    "id_map": {
+      "A": "agg1"
+    },
+    "trivial": true,
+    "answer": "Total: 85.15",
+    "R": 4,
+    "P": 3,
+    "experience": {
+      "cue": "When a ledger includes credits and debits",
+      "lesson": "Include both signs when summing in scripts/summarize.py.",
+      "evidence": "The scripts/summarize.py row -- removing the positive-only filter changed the probe total to include the credits omitted by the base trajectory.",
+      "confidence": "high for this observed arithmetic contrast",
+      "edits": "component: scripts/summarize.py\ncandidates: inv1\nchange: dropped the positive-only filter from the amount sum\nobserved: the probe total included the credits the base run omitted\nverdict: helped"
+    }
+  },
+  {
+    "k": 1,
+    "task": "ledger-1",
+    "mode": "seq",
+    "label": "c1",
+    "id_map": {
+      "A": "c1"
+    },
+    "trivial": true,
+    "answer": "Total: 85.15",
+    "R": 4,
+    "P": 3,
+    "experience": {
+      "cue": "When a ledger includes credits and debits",
+      "lesson": "Include both signs when summing in scripts/summarize.py.",
+      "evidence": "The scripts/summarize.py row -- removing the positive-only filter changed the probe total to include the credits omitted by the base trajectory.",
+      "confidence": "high for this observed arithmetic contrast",
+      "edits": "component: scripts/summarize.py\ncandidates: inv1\nchange: dropped the positive-only filter from the amount sum\nobserved: the probe total included the credits the base run omitted\nverdict: helped"
+    }
+  },
+  {
+    "k": 1,
+    "task": "ledger-2",
+    "mode": "agg",
+    "label": "agg1",
+    "id_map": {
+      "A": "agg1"
+    },
+    "trivial": true,
+    "answer": "Total: 20.25",
+    "R": 4,
+    "P": 3,
+    "experience": {
+      "cue": "When a ledger includes credits and debits",
+      "lesson": "Include both signs when summing in scripts/summarize.py.",
+      "evidence": "The scripts/summarize.py row -- removing the positive-only filter changed the probe total to include the credits omitted by the base trajectory.",
+      "confidence": "high for this observed arithmetic contrast",
+      "edits": "component: scripts/summarize.py\ncandidates: inv1\nchange: dropped the positive-only filter from the amount sum\nobserved: the probe total included the credits the base run omitted\nverdict: helped"
+    }
+  },
+  {
+    "k": 1,
+    "task": "ledger-2",
+    "mode": "seq",
+    "label": "c1",
+    "id_map": {
+      "A": "c1"
+    },
+    "trivial": true,
+    "answer": "Total: 20.25",
+    "R": 4,
+    "P": 3,
+    "experience": {
+      "cue": "When a ledger includes credits and debits",
+      "lesson": "Include both signs when summing in scripts/summarize.py.",
+      "evidence": "The scripts/summarize.py row -- removing the positive-only filter changed the probe total to include the credits omitted by the base trajectory.",
+      "confidence": "high for this observed arithmetic contrast",
+      "edits": "component: scripts/summarize.py\ncandidates: inv1\nchange: dropped the positive-only filter from the amount sum\nobserved: the probe total included the credits the base run omitted\nverdict: helped"
+    }
+  },
+  {
+    "k": 2,
+    "task": "ledger-1",
+    "mode": "agg",
+    "label": "agg1",
+    "id_map": {
+      "A": "agg1",
+      "B": "agg2"
+    },
+    "trivial": false,
+    "answer": "Total: 85.15",
+    "R": 8,
+    "P": 6,
+    "experience": {
+      "cue": "When a ledger includes credits and debits",
+      "lesson": "Include both signs when summing in scripts/summarize.py.",
+      "evidence": "The scripts/summarize.py row -- removing the positive-only filter changed the probe total to include the credits omitted by the base trajectory.",
+      "confidence": "high for this observed arithmetic contrast",
+      "edits": "component: scripts/summarize.py\ncandidates: inv1\nchange: dropped the positive-only filter from the amount sum\nobserved: the probe total included the credits the base run omitted\nverdict: helped"
+    }
+  },
+  {
+    "k": 2,
+    "task": "ledger-1",
+    "mode": "seq",
+    "label": "c1",
+    "id_map": {
+      "A": "c1",
+      "B": "c2"
+    },
+    "trivial": false,
+    "answer": "Total: 85.15",
+    "R": 8,
+    "P": 6,
+    "experience": {
+      "cue": "When a ledger includes credits and debits",
+      "lesson": "Include both signs when summing in scripts/summarize.py.",
+      "evidence": "The scripts/summarize.py row -- removing the positive-only filter changed the probe total to include the credits omitted by the base trajectory.",
+      "confidence": "high for this observed arithmetic contrast",
+      "edits": "component: scripts/summarize.py\ncandidates: inv1\nchange: dropped the positive-only filter from the amount sum\nobserved: the probe total included the credits the base run omitted\nverdict: helped"
+    }
+  },
+  {
+    "k": 2,
+    "task": "ledger-2",
+    "mode": "agg",
+    "label": "agg2",
+    "id_map": {
+      "A": "agg2",
+      "B": "agg1"
+    },
+    "trivial": false,
+    "answer": "Total: 20.25",
+    "R": 8,
+    "P": 6,
+    "experience": {
+      "cue": "When a ledger includes credits and debits",
+      "lesson": "Include both signs when summing in scripts/summarize.py.",
+      "evidence": "The scripts/summarize.py row -- removing the positive-only filter changed the probe total to include the credits omitted by the base trajectory.",
+      "confidence": "high for this observed arithmetic contrast",
+      "edits": "component: scripts/summarize.py\ncandidates: inv1\nchange: dropped the positive-only filter from the amount sum\nobserved: the probe total included the credits the base run omitted\nverdict: helped"
+    }
+  },
+  {
+    "k": 2,
+    "task": "ledger-2",
+    "mode": "seq",
+    "label": "c2",
+    "id_map": {
+      "A": "c2",
+      "B": "c1"
+    },
+    "trivial": false,
+    "answer": "Total: 20.25",
+    "R": 8,
+    "P": 6,
+    "experience": {
+      "cue": "When a ledger includes credits and debits",
+      "lesson": "Include both signs when summing in scripts/summarize.py.",
+      "evidence": "The scripts/summarize.py row -- removing the positive-only filter changed the probe total to include the credits omitted by the base trajectory.",
+      "confidence": "high for this observed arithmetic contrast",
+      "edits": "component: scripts/summarize.py\ncandidates: inv1\nchange: dropped the positive-only filter from the amount sum\nobserved: the probe total included the credits the base run omitted\nverdict: helped"
+    }
+  }
+]

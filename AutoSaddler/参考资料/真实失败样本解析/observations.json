@@ -1,0 +1,56 @@
+[
+  {
+    "observation_id": "sha256:f9af543440ab7d48e7b1a714c20e62ce719e4d72ac9d00dc93ab6904222f9b2e",
+    "candidate_id": "sha256:dda18a0e21ae47c53b4309434cbc02ae8bf764fa83a6defbb719431242722aa7",
+    "case_id": "scenario_universe_29_096dyu",
+    "split": "train",
+    "repetition": 0,
+    "disposition": "task_failure",
+    "score": 0.0,
+    "objectives": {},
+    "output": {
+      "uri": "参考资料/真实失败样本解析/observations/scenario_universe_29_096dyu-0.json",
+      "kind": "meta-are-result-row",
+      "sha256": "sha256:818c20e91ad88aea3e5a6907f5cc6ed96088eb495286657bbac0636a7dedbe9a",
+      "bytes": 371
+    },
+    "trace": {
+      "uri": "参考资料/真实失败样本解析/traces/scenario_universe_29_096dyu-0.json",
+      "kind": "meta-are-normalized-trace",
+      "sha256": "sha256:1b43b63f3e29addfe35ce4449b0c8284bfdf4a7d312c1d176801d6ea24fa140f",
+      "bytes": 1133
+    },
+    "attempts": 1,
+    "cost": {
+      "rollouts": 1,
+      "sessions": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "wall_seconds": 0.0,
+      "currency_amount": null
+    },
+    "metadata": {
+      "has_exception": false,
+      "judge_calls": 0,
+      "lite_trace_sha256": "sha256:82823c41488271fe19d684198b7c19663d0f0aaffd15da2d51fde9199c72851f",
+      "lite_trace_uri": "code/tests/v2/plugins/meta_are/fixtures/baseline_failed/lite/scenario_universe_29_096dyu_1441955b.json",
+      "model_usage": [
+        {
+          "agent_id": "agent_redacted",
+          "duration_seconds": 9.391857147216797,
+          "input_tokens": 12283,
+          "model": "gpt-5-mini",
+          "output_tokens": 1062,
+          "provider_reported_total_tokens": 13345,
+          "reasoning_tokens": 832,
+          "role": "task_agent",
+          "usage_incomplete": false
+        }
+      ],
+      "producer_run_number": null,
+      "producer_status": "failed",
+      "task_agent_calls": 1,
+      "validation_rationale": "Failure: \nAgent and oracle counters do not match for the following tools:\n- Tool 'CabApp__order_ride': Agent count 0, Oracle count 1"
+    }
+  }
+]

@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FlashRSI｜三框架全链路深度对比报告（WorkSwarm vs MiniAgent vs DeepSeek Harness）</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --ws: #2563eb;
+    --ma: #7c3aed;
+    --dsh: #059669;
+    --pass-bg: #dcfce7; --pass-fg: #166534;
+    --fail-bg: #fee2e2; --fail-fg: #991b1b;
+    --to-bg: #fef3c7; --to-fg: #92400e;
+    --mt-bg: #ede9fe; --mt-fg: #5b21b6;
+    --v3-bg: #e0f2fe; --v3-fg: #075985;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.6;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(255,255,255,0.92); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 24px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  }
+  .brand { font-weight: 700; font-size: 15px; color: var(--text); letter-spacing: -0.01em; }
+  .nav { display: flex; gap: 8px; flex-wrap: wrap; }
+  .nav a {
+    text-decoration: none; font-size: 13px; padding: 4px 10px; border-radius: 999px;
+    color: var(--text); background: #f1f5f9; transition: 0.15s;
+  }
+  .nav a:hover { background: #e2e8f0; }
+  .nav a.active { background: #0f172a; color: #fff; }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .toggle-btn {
+    border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 12px; font-weight: 600;
+    padding: 4px 10px; border-radius: 999px; cursor: pointer; transition: 0.15s;
+  }
+  .toggle-btn:hover { background: #f1f5f9; border-color: #94a3b8; }
+  .container { max-width: 1180px; margin: 0 auto; padding: 24px 22px 72px; }
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #0f4c5c 100%);
+    color: #fff; border-radius: 16px; padding: 26px 30px; margin-bottom: 22px;
+  }
+  .hero .kicker { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #93c5fd; font-weight: 600; }
+  .hero h1 { margin: 6px 0 8px; font-size: 25px; line-height: 1.3; }
+  .hero p { margin: 0; color: #cbd5e1; font-size: 14px; max-width: 920px; }
+  .meta-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .meta-pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,0.12); color: #e2e8f0; }
+  .section {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 22px 24px; margin-bottom: 22px; box-shadow: 0 1px 2px rgba(15,23,42,0.03);
+  }
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 16px; }
+  .section-head h2 { margin: 0; font-size: 19px; }
+  .section-tag { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; }
+  h3 { margin: 20px 0 10px; font-size: 15.5px; color: #1e293b; }
+  h4 { margin: 14px 0 8px; font-size: 14px; color: #334155; }
+  p { margin: 8px 0; font-size: 13.5px; color: #334155; }
+  .callout {
+    background: #f8fafc; border-left: 4px solid #3b82f6; border-radius: 0 8px 8px 0;
+    padding: 11px 15px; margin: 12px 0; font-size: 13.5px; color: #334155;
+  }
+  .callout.warn { border-left-color: #f59e0b; background: #fffbeb; }
+  .callout.good { border-left-color: #10b981; background: #ecfdf5; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 14px 0; }
+  @media (max-width: 860px) { .kpi-grid { grid-template-columns: 1fr; } }
+  .kpi-card { border: 1px solid var(--border); border-radius: 12px; padding: 15px 17px; position: relative; overflow: hidden; background: #fff; }
+  .kpi-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px; }
+  .kpi-card.ws::before { background: var(--ws); }
+  .kpi-card.ma::before { background: var(--ma); }
+  .kpi-card.dsh::before { background: var(--dsh); }
+  .kpi-name { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+  .kpi-score { font-size: 26px; font-weight: 800; margin: 4px 0; }
+  .kpi-sub { font-size: 12.5px; color: #475569; margin: 2px 0; }
+  .agree-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+  @media (max-width: 860px) { .agree-strip { grid-template-columns: repeat(2, 1fr); } }
+  .mini-stat { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 13px; }
+  .mini-stat .lbl { font-size: 12px; color: var(--muted); }
+  .mini-stat .val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  .mini-stat .desc { font-size: 11.5px; color: #475569; margin-top: 2px; }
+  .chart-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 14px 0; }
+  @media (max-width: 860px) { .chart-grid { grid-template-columns: 1fr; } }
+  .chart-card { border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; background: #fcfcfd; }
+  .chart-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; color: #1e293b; }
+  .bar-row { display: grid; grid-template-columns: 116px 1fr 78px; align-items: center; gap: 10px; margin: 6px 0; font-size: 12.5px; }
+  .bar-track { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; }
+  .c-ws { background: var(--ws); } .c-ma { background: var(--ma); } .c-dsh { background: var(--dsh); }
+  .bar-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.8px; margin: 10px 0; }
+  th, td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-weight: 700; color: #1e293b; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow-x: auto; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.8px; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; letter-spacing: 0.02em; }
+  .badge.pass { background: var(--pass-bg); color: var(--pass-fg); }
+  .badge.fail { background: var(--fail-bg); color: var(--fail-fg); }
+  .badge.to { background: var(--to-bg); color: var(--to-fg); }
+  .badge.mt { background: var(--mt-bg); color: var(--mt-fg); }
+  .badge.v3 { background: var(--v3-bg); color: var(--v3-fg); }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 999px; margin-top: 2px; }
+  .tag-div { background: #fef3c7; color: #92400e; }
+  .tag-fail { background: #fee2e2; color: #991b1b; }
+  .tag-pass { background: #f0fdf4; color: #166534; }
+  .row-div { background: #fffdf4; }
+  .row-fail { background: #fff7f7; }
+  .cell-sub { font-size: 11.5px; color: #475569; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .note-col { font-size: 12.3px; color: #334155; min-width: 220px; }
+  .win { font-weight: 700; color: #0f766e; }
+  .journey-card {
+    border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin: 14px 0;
+    background: #fcfcfd; border-left: 4px solid var(--ws);
+  }
+  .journey-card.ma { border-left-color: var(--ma); }
+  .journey-card.dsh { border-left-color: var(--dsh); }
+  .journey-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .journey-head h3 { margin: 0; font-size: 15.5px; }
+  .step-list { margin: 6px 0 0; padding-left: 18px; font-size: 13.2px; color: #334155; }
+  .step-list li { margin: 6px 0; }
+  details.appendix-details {
+    border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 14px;
+    background: #f8fafc; margin-top: 14px;
+  }
+  details.appendix-details[open] { background: #ffffff; }
+  details.appendix-details > summary {
+    cursor: pointer; font-weight: 700; font-size: 13.5px; color: #0f172a;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; list-style: none;
+  }
+  details.appendix-details > summary::-webkit-details-marker { display: none; }
+  details.appendix-details > summary::before {
+    content: "▸"; display: inline-block; margin-right: 6px; color: #2563eb; transition: transform 0.15s;
+  }
+  details.appendix-details[open] > summary::before { transform: rotate(90deg); }
+  .summary-hint { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: auto; }
+  .footer-note { text-align: center; font-size: 12px; color: var(--muted); margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">FlashRSI · 三框架精简对比报告</div>
+  <nav class="nav">
+    <a href="#sec-summary" class="active">总览</a>
+    <a href="#sec-setup">一、底座与口径</a>
+    <a href="#sec-baselines">二、基线对比</a>
+    <a href="#sec-evolution">三、Worker 演化路程</a>
+    <a href="#sec-promoted">四、晋级版对比</a>
+    <a href="#sec-fairness-fixes">五、公平性与修复</a>
+  </nav>
+  <div class="topbar-right">
+    <button type="button" class="toggle-btn" id="toggleAllDetails" onclick="toggleAllDetails()">展开全部附录表</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="hero">
+    <div class="kicker">Terminal-Bench 2.0 · V3 Offline Images · Unified Official DeepSeek-Flash Benchmark (2026-12-22)</div>
+    <h1>WorkSwarm vs MiniAgent vs DeepSeek Harness 全链路对比报告</h1>
+    <p>本报告聚焦 <strong>3 框架 × 2 版本（基线 + 晋级版，共 6 组）</strong>，按「总览 → 底座与口径 → 基线对比与分歧归因 → 三路 Worker 修改路程 → 晋级版 Test 30 对比 → 公平性与修复」精简编排。三大框架均在 <strong>统一官方 <code>deepseek-flash</code>（Target）+ <code>DeepSeek-V4-Pro</code>（Worker）+ V3 离线镜像</strong> 下完成 Train 20（基线 + 5 步演化）与 Held-Out Test 30（基线 + 晋级）全链路评测。</p>
+    <div class="meta-pills">
+      <span class="meta-pill">更新日期：2026-12-23</span>
+      <span class="meta-pill">评测集：Train 20 + Held-Out Test 30（统一官方 Key + V3 镜像）</span>
+      <span class="meta-pill">3 遍复测：WS/MA/DSH 晋级版均完成 n=3（R1 + R2 + R3）方差评估</span>
+      <span class="meta-pill">对象：WS (586f7a75 / cf826c85) · MA (ef1a5896 / 6b684617) · DSH (7814c437 / 546f020b)</span>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- EXECUTIVE SUMMARY                                                     -->
+  <!-- ===================================================================== -->
+  <section id="sec-summary" class="section">
+    <div class="section-head">
+      <h2>开篇｜一页总览（Executive Summary）</h2>
+      <span class="section-tag">全员官方 Key 齐平 · 训练曲线 · 整合测试集成绩</span>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card ws">
+        <div class="kpi-name">WorkSwarm 晋级版（<code>cf826c85</code> · Step 2 · <code>workswarm minimal</code>）</div>
+        <div class="kpi-score">22.00 / 30 <span style="font-size:14px;color:#2563eb">(73.3% · 3遍均值)</span></div>
+        <div class="kpi-sub"><strong>3 遍实测</strong>：<strong>24 / 21* / 21</strong> ｜ 波动 <strong>21–24/30</strong>（SD ±1.73 题）</div>
+        <div class="kpi-sub"><strong>均值第一且下限最稳</strong>：R1 24/30（+2 胜基线），剔除 R2 启动超时均值 22.33</div>
+        <div class="kpi-sub">19 题三路共过仅 <strong>220.5s / 8.80M</strong>（耗时最快、输入最省）｜ Cache 97.8–98.0%</div>
+      </div>
+      <div class="kpi-card ma">
+        <div class="kpi-name">MiniAgent 晋级版（<code>6b684617</code> · Step 0 · <code>miniagent</code>）</div>
+        <div class="kpi-score">21.00 / 30 <span style="font-size:14px;color:#7c3aed">(70.0% · 3遍均值)</span></div>
+        <div class="kpi-sub"><strong>3 遍实测</strong>：<strong>23 / 21 / 19</strong> ｜ 波动 <strong>19–23/30</strong>（SD ±2.00 题）</div>
+        <div class="kpi-sub">R1 23/30（+1 胜基线），R3 撞 5 次超时掉至 19/30</div>
+        <div class="kpi-sub">单轮墙钟稳定（R1 202m / R2 248m / R3 252m）｜ Cache <strong>98.0–98.1%</strong></div>
+      </div>
+      <div class="kpi-card dsh">
+        <div class="kpi-name">DeepSeek Harness 晋级版（<code>546f020b</code> · Step 3 · <code>dsh minimal</code>）</div>
+        <div class="kpi-score">21.00 / 30 <span style="font-size:14px;color:#059669">(70.0% · 3遍均值)</span></div>
+        <div class="kpi-sub"><strong>3 遍实测</strong>：<strong>21 / 23 / 19</strong> ｜ 波动 <strong>19–23/30</strong>（SD ±2.00 题）</div>
+        <div class="kpi-sub"><strong>3 遍均值追平 MiniAgent</strong>（R2 反超至 23/30），全程 90/90 零容器报错</div>
+        <div class="kpi-sub">3 遍输入 55.2–61.5M ｜ 墙钟 309–340m ｜ 最高 Cache <strong>98.3–98.7%</strong></div>
+      </div>
+    </div>
+
+    <h3>三框架最新实验进展与整合总表（截至 2026-12-23 · 全员官方 Key）</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:130px">框架（Worker）</th>
+            <th>最新实验完成情况（时间线）</th>
+            <th class="num">Train 20 演化<br/><span class="cell-sub">基线 → 峰值</span></th>
+            <th class="num">Test 30 基线<br/><span class="cell-sub">单遍官方 Key</span></th>
+            <th class="num">Test 30 晋级 R1<br/><span class="cell-sub">单遍参考</span></th>
+            <th class="num">Test 30 晋级 3 遍<br/><span class="cell-sub">均值 · 波动范围 (SD)</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background:#eff6ff;">
+            <td><strong>WorkSwarm</strong><br/><span class="cell-sub"><code>workswarm minimal</code></span></td>
+            <td>12-15 5 步演化；12-17/18/21 完成 Test 30 R1 与 V3 复测；<strong>12-22/23 完成 5 并发官方 Key 补跑 R2/R3</strong>（<code>21/30</code>、<code>21/30</code>，含 R2 1 次启动超时）。</td>
+            <td class="num win">75% → <strong>90%★</strong><br/><span class="cell-sub">15/20 → 18/20 (S2)</span></td>
+            <td class="num">22/30<br/><span class="cell-sub">73.3%</span></td>
+            <td class="num">24/30<br/><span class="cell-sub">80.0% (+6.7pp)</span></td>
+            <td class="num win"><strong style="color:#2563eb">22.00/30 (73.3%)</strong><br/><span class="cell-sub">21–24/30 · ±1.73 题</span></td>
+          </tr>
+          <tr>
+            <td><strong>MiniAgent</strong><br/><span class="cell-sub"><code>miniagent</code></span></td>
+            <td>12-16 5 步演化；12-17/18/20 完成 Test 30 R1 与 Train 20 基线；<strong>12-22/23 完成 5 并发官方 Key 补跑 R2/R3</strong>（<code>21/30</code>、<code>19/30</code>）。</td>
+            <td class="num">75% → <strong>80%★</strong><br/><span class="cell-sub">15/20 → 16/20 (S0)</span></td>
+            <td class="num">22/30<br/><span class="cell-sub">73.3%</span></td>
+            <td class="num">23/30<br/><span class="cell-sub">76.7% (+3.3pp)</span></td>
+            <td class="num"><strong style="color:#7c3aed">21.00/30 (70.0%)</strong><br/><span class="cell-sub">19–23/30 · ±2.00 题</span></td>
+          </tr>
+          <tr style="background:#f0fdf4;">
+            <td><strong>DeepSeek Harness</strong><br/><span class="cell-sub"><code>dsh minimal</code></span></td>
+            <td>12-21/22 完成官方 Key + 5 并发全流程（R1 <code>21/30</code>）；<strong>12-22/23 完成 5 并发官方 Key 补跑 R2/R3</strong>（<code>23/30</code>、<code>19/30</code>，全程 0 容器报错）。</td>
+            <td class="num">75% → <strong>85%★</strong><br/><span class="cell-sub">15/20 → 17/20 (S3)</span></td>
+            <td class="num">22/30<br/><span class="cell-sub">73.3%</span></td>
+            <td class="num">21/30<br/><span class="cell-sub">70.0% (-3.3pp)</span></td>
+            <td class="num"><strong style="color:#059669">21.00/30 (70.0%)</strong><br/><span class="cell-sub">19–23/30 · ±2.00 题</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="chart-grid">
+      <!-- Chart 1: Training Curve (Train 20, Base -> Step 4) -->
+      <div class="chart-card">
+        <div class="chart-title">Train 20 五步演化训练曲线（统一官方 Key · Base → Step 4，★ 标出晋级快照）</div>
+        <svg viewBox="0 0 540 278" width="100%" height="auto" role="img" aria-label="Train 20 五步演化训练曲线">
+          <!-- Y gridlines (60% to 95%) -->
+          <g stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3">
+            <line x1="56" y1="32" x2="508" y2="32" />
+            <line x1="56" y1="59.4" x2="508" y2="59.4" />
+            <line x1="56" y1="86.9" x2="508" y2="86.9" />
+            <line x1="56" y1="114.3" x2="508" y2="114.3" />
+            <line x1="56" y1="141.7" x2="508" y2="141.7" />
+            <line x1="56" y1="169.1" x2="508" y2="169.1" />
+            <line x1="56" y1="196.6" x2="508" y2="196.6" />
+          </g>
+          <line x1="56" y1="224" x2="508" y2="224" stroke="#94a3b8" stroke-width="1.2" />
+          <line x1="56" y1="26" x2="56" y2="224" stroke="#94a3b8" stroke-width="1.2" />
+          <!-- Y labels -->
+          <g font-size="11" fill="#64748b" text-anchor="end">
+            <text x="48" y="36">95%</text>
+            <text x="48" y="63">90%</text>
+            <text x="48" y="91">85%</text>
+            <text x="48" y="118">80%</text>
+            <text x="48" y="145">75%</text>
+            <text x="48" y="173">70%</text>
+            <text x="48" y="200">65%</text>
+            <text x="48" y="228">60%</text>
+          </g>
+          <!-- X labels -->
+          <g font-size="11.5" fill="#334155" font-weight="600" text-anchor="middle">
+            <text x="56" y="242">Base</text>
+            <text x="146.4" y="242">Step 0</text>
+            <text x="236.8" y="242">Step 1</text>
+            <text x="327.2" y="242">Step 2</text>
+            <text x="417.6" y="242">Step 3</text>
+            <text x="508" y="242">Step 4</text>
+          </g>
+
+          <!-- Series 1: WorkSwarm (75, 70, 85, 90*, 70, 80) -->
+          <polyline fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linejoin="round"
+            points="56,141.7 146.4,169.1 236.8,86.9 327.2,59.4 417.6,169.1 508,114.3" />
+          <!-- Series 2: MiniAgent (75, 80*, 75, 75, 80, 70) -->
+          <polyline fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6,3"
+            points="56,141.7 146.4,114.3 236.8,141.7 327.2,141.7 417.6,114.3 508,169.1" />
+          <!-- Series 3: DSH Official 12-22 (75, 75, 80, 65, 85*, 70) -->
+          <polyline fill="none" stroke="#059669" stroke-width="2.6" stroke-linejoin="round"
+            points="56,141.7 146.4,141.7 236.8,114.3 327.2,196.6 417.6,86.9 508,169.1" />
+
+          <!-- WS Dots & Labels -->
+          <circle cx="56" cy="141.7" r="4.5" fill="#2563eb" stroke="#fff" stroke-width="1.5" />
+          <circle cx="146.4" cy="169.1" r="4.2" fill="#2563eb" stroke="#fff" stroke-width="1.5" />
+          <circle cx="236.8" cy="86.9" r="4.5" fill="#2563eb" stroke="#fff" stroke-width="1.5" />
+          <circle cx="327.2" cy="59.4" r="7" fill="#dbeafe" stroke="#2563eb" stroke-width="2" />
+          <circle cx="327.2" cy="59.4" r="3.5" fill="#2563eb" />
+          <circle cx="417.6" cy="169.1" r="4.2" fill="#2563eb" stroke="#fff" stroke-width="1.5" />
+          <circle cx="508" cy="114.3" r="4.5" fill="#2563eb" stroke="#fff" stroke-width="1.5" />
+          <g font-size="10.5" fill="#1d4ed8" font-weight="700">
+            <text x="64" y="135">三家均 75%</text>
+            <text x="146.4" y="185" text-anchor="middle">70%</text>
+            <text x="236.8" y="78" text-anchor="middle">85%</text>
+            <text x="327.2" y="45" text-anchor="middle">★ 90% (cf826c85)</text>
+            <text x="417.6" y="185" text-anchor="middle">70%</text>
+            <text x="506" y="105" text-anchor="end">80%</text>
+          </g>
+
+          <!-- MA Dots & Labels -->
+          <circle cx="146.4" cy="114.3" r="7" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8" />
+          <circle cx="146.4" cy="114.3" r="3.3" fill="#7c3aed" />
+          <circle cx="236.8" cy="141.7" r="4.2" fill="#7c3aed" stroke="#fff" stroke-width="1.2" />
+          <circle cx="327.2" cy="141.7" r="4.2" fill="#7c3aed" stroke="#fff" stroke-width="1.2" />
+          <circle cx="417.6" cy="114.3" r="4.2" fill="#7c3aed" stroke="#fff" stroke-width="1.2" />
+          <circle cx="508" cy="169.1" r="4.2" fill="#7c3aed" stroke="#fff" stroke-width="1.2" />
+          <g font-size="10.5" fill="#6d28d9" font-weight="700">
+            <text x="146.4" y="99" text-anchor="middle">★ MA 80%</text>
+            <text x="236.8" y="157" text-anchor="middle">75%</text>
+            <text x="327.2" y="133" text-anchor="middle">75%</text>
+            <text x="417.6" y="131" text-anchor="middle">80%</text>
+          </g>
+
+          <!-- DSH Official Dots & Labels -->
+          <circle cx="146.4" cy="141.7" r="4.2" fill="#059669" stroke="#fff" stroke-width="1.5" />
+          <circle cx="236.8" cy="114.3" r="4.5" fill="#059669" stroke="#fff" stroke-width="1.5" />
+          <circle cx="327.2" cy="196.6" r="4.2" fill="#059669" stroke="#fff" stroke-width="1.5" />
+          <circle cx="417.6" cy="86.9" r="7" fill="#d1fae5" stroke="#059669" stroke-width="2" />
+          <circle cx="417.6" cy="86.9" r="3.5" fill="#059669" />
+          <circle cx="508" cy="169.1" r="3.2" fill="#059669" />
+          <g font-size="10.5" fill="#047857" font-weight="700">
+            <text x="146.4" y="156" text-anchor="middle">75%</text>
+            <text x="236.8" y="106" text-anchor="middle">80%</text>
+            <text x="327.2" y="212" text-anchor="middle">65%</text>
+            <text x="417.6" y="72" text-anchor="middle">★ 85% (546f020b)</text>
+            <text x="506" y="185" text-anchor="end">70%</text>
+          </g>
+
+          <!-- Legend -->
+          <g font-size="11" fill="#334155">
+            <line x1="72" y1="264" x2="94" y2="264" stroke="#2563eb" stroke-width="2.6" />
+            <text x="100" y="268">WorkSwarm (90%★)</text>
+            <line x1="226" y1="264" x2="248" y2="264" stroke="#7c3aed" stroke-width="2.4" stroke-dasharray="5,3" />
+            <text x="254" y="268">MiniAgent (80%★)</text>
+            <line x1="372" y1="264" x2="394" y2="264" stroke="#059669" stroke-width="2.6" />
+            <text x="400" y="268">DSH (85%★)</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Chart 2: Consolidated Test 30 Results (Baseline vs Promoted 3-Run Mean & Range) -->
+      <div class="chart-card">
+        <div class="chart-title">Test 30 成绩对比：基线 vs 晋级版 3 遍均值与波动范围（官方 Key）</div>
+        <svg viewBox="0 0 540 278" width="100%" height="auto" role="img" aria-label="Test 30 基线与晋级版 3 遍均值及波动范围对比">
+          <!-- Y gridlines (60% to 90%) -->
+          <g stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3">
+            <line x1="52" y1="36" x2="512" y2="36" />
+            <line x1="52" y1="67.3" x2="512" y2="67.3" />
+            <line x1="52" y1="98.7" x2="512" y2="98.7" />
+            <line x1="52" y1="130" x2="512" y2="130" />
+            <line x1="52" y1="161.3" x2="512" y2="161.3" />
+            <line x1="52" y1="192.7" x2="512" y2="192.7" />
+          </g>
+          <line x1="52" y1="224" x2="512" y2="224" stroke="#94a3b8" stroke-width="1.2" />
+          <line x1="52" y1="30" x2="52" y2="224" stroke="#94a3b8" stroke-width="1.2" />
+          <!-- Y labels -->
+          <g font-size="11" fill="#64748b" text-anchor="end">
+            <text x="44" y="40">90%</text>
+            <text x="44" y="71">85%</text>
+            <text x="44" y="103">80%</text>
+            <text x="44" y="134">75%</text>
+            <text x="44" y="165">70%</text>
+            <text x="44" y="197">65%</text>
+            <text x="44" y="228">60%</text>
+          </g>
+
+          <!-- Cluster 1: WorkSwarm (Base 73.3% y=140.7; Promoted Mean 73.3% y=140.7, Range 70.0% y=161.3 to 80.0% y=98.7) -->
+          <rect x="74" y="140.7" width="48" height="83.3" rx="4" fill="#93c5fd" />
+          <rect x="134" y="140.7" width="48" height="83.3" rx="4" fill="#2563eb" />
+          <!-- Min-Max whisker for WS (21..24 => 70%..80% => y=161.3..98.7) -->
+          <line x1="158" y1="98.7" x2="158" y2="161.3" stroke="#0f172a" stroke-width="2" />
+          <line x1="150" y1="98.7" x2="166" y2="98.7" stroke="#0f172a" stroke-width="2" />
+          <line x1="150" y1="161.3" x2="166" y2="161.3" stroke="#0f172a" stroke-width="2" />
+          <circle cx="158" cy="140.7" r="3.5" fill="#fff" stroke="#0f172a" stroke-width="1.8" />
+          <text x="98" y="135" font-size="10.5" fill="#1e40af" font-weight="700" text-anchor="middle">22/30</text>
+          <text x="98" y="156" font-size="10" fill="#1e3a8a" text-anchor="middle">73.3%</text>
+          <text x="158" y="92" font-size="10.5" fill="#1d4ed8" font-weight="800" text-anchor="middle">均 22.0</text>
+          <text x="158" y="182" font-size="9.5" fill="#fff" font-weight="700" text-anchor="middle">73.3%</text>
+          <rect x="78" y="64" width="102" height="18" rx="9" fill="#dbeafe" />
+          <text x="129" y="76.5" font-size="10" fill="#1d4ed8" font-weight="700" text-anchor="middle">范围 21–24 (SD 1.7)</text>
+          <text x="128" y="242" font-size="12" fill="#0f172a" font-weight="700" text-anchor="middle">WorkSwarm</text>
+
+          <!-- Cluster 2: MiniAgent (Base 73.3% y=140.7; Promoted Mean 70.0% y=161.3, Range 63.3% y=203.3 to 76.7% y=119.3) -->
+          <rect x="228" y="140.7" width="48" height="83.3" rx="4" fill="#c4b5fd" />
+          <rect x="288" y="161.3" width="48" height="62.7" rx="4" fill="#7c3aed" />
+          <line x1="312" y1="119.3" x2="312" y2="203.3" stroke="#0f172a" stroke-width="2" />
+          <line x1="304" y1="119.3" x2="320" y2="119.3" stroke="#0f172a" stroke-width="2" />
+          <line x1="304" y1="203.3" x2="320" y2="203.3" stroke="#0f172a" stroke-width="2" />
+          <circle cx="312" cy="161.3" r="3.5" fill="#fff" stroke="#0f172a" stroke-width="1.8" />
+          <text x="252" y="135" font-size="10.5" fill="#5b21b6" font-weight="700" text-anchor="middle">22/30</text>
+          <text x="252" y="156" font-size="10" fill="#4c1d95" text-anchor="middle">73.3%</text>
+          <text x="312" y="112" font-size="10.5" fill="#6d28d9" font-weight="800" text-anchor="middle">均 21.0</text>
+          <text x="312" y="184" font-size="9.5" fill="#fff" font-weight="700" text-anchor="middle">70.0%</text>
+          <rect x="232" y="84" width="102" height="18" rx="9" fill="#ede9fe" />
+          <text x="283" y="96.5" font-size="10" fill="#6d28d9" font-weight="700" text-anchor="middle">范围 19–23 (SD 2.0)</text>
+          <text x="282" y="242" font-size="12" fill="#0f172a" font-weight="700" text-anchor="middle">MiniAgent</text>
+
+          <!-- Cluster 3: DSH (Base 73.3% y=140.7; Promoted Mean 70.0% y=161.3, Range 63.3% y=203.3 to 76.7% y=119.3) -->
+          <rect x="382" y="140.7" width="48" height="83.3" rx="4" fill="#6ee7b7" />
+          <rect x="442" y="161.3" width="48" height="62.7" rx="4" fill="#059669" />
+          <line x1="466" y1="119.3" x2="466" y2="203.3" stroke="#0f172a" stroke-width="2" />
+          <line x1="458" y1="119.3" x2="474" y2="119.3" stroke="#0f172a" stroke-width="2" />
+          <line x1="458" y1="203.3" x2="474" y2="203.3" stroke="#0f172a" stroke-width="2" />
+          <circle cx="466" cy="161.3" r="3.5" fill="#fff" stroke="#0f172a" stroke-width="1.8" />
+          <text x="406" y="135" font-size="10.5" fill="#065f46" font-weight="700" text-anchor="middle">22/30</text>
+          <text x="406" y="156" font-size="10" fill="#064e3b" text-anchor="middle">73.3%</text>
+          <text x="466" y="112" font-size="10.5" fill="#047857" font-weight="800" text-anchor="middle">均 21.0</text>
+          <text x="466" y="184" font-size="9.5" fill="#fff" font-weight="700" text-anchor="middle">70.0%</text>
+          <rect x="386" y="84" width="102" height="18" rx="9" fill="#d1fae5" />
+          <text x="437" y="96.5" font-size="10" fill="#047857" font-weight="700" text-anchor="middle">范围 19–23 (SD 2.0)</text>
+          <text x="436" y="242" font-size="12" fill="#0f172a" font-weight="700" text-anchor="middle">DeepSeek Harness</text>
+
+          <!-- Legend -->
+          <g font-size="10.5" fill="#334155">
+            <rect x="66" y="256" width="12" height="10" rx="2" fill="#94a3b8" opacity="0.55" />
+            <text x="83" y="265">浅色柱：基线 (单遍)</text>
+            <rect x="198" y="256" width="12" height="10" rx="2" fill="#0f172a" />
+            <text x="215" y="265">深色柱：晋级 3 遍均值</text>
+            <line x1="348" y1="261" x2="366" y2="261" stroke="#0f172a" stroke-width="2" />
+            <circle cx="357" cy="261" r="2.8" fill="#fff" stroke="#0f172a" stroke-width="1.5" />
+            <text x="372" y="265">误差棒：3 遍 Min–Max</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <div class="callout good">
+      <strong>贯穿全报告的 5 条核心结论（100% 统一官方 Key · 含 3 遍复测方差）：</strong><br/>
+      1. <strong>三家基线惊人齐平，但 3 遍复测揭示单轮 Test 30 固有波动高达 3–4 题（SD ±1.7–2.0 题）</strong>：在统一官方 <code>deepseek-flash</code> 口径下，三家基线在 Train 20 <strong>全部为 15/20（75.0%）</strong>、在 Test 30 单遍 <strong>全部为 22/30（73.3%）</strong>。对 3 组晋级版各补跑 2 遍凑齐 <strong>n=3</strong> 后发现：单轮 Test 30 的随机波动极差达 <strong>3–4 题（10.0–13.3pp）</strong>——<strong>WorkSwarm（<code>24 / 21* / 21</code>，均值 22.00/30 · 73.3%，SD ±1.73 题）</strong>依然领跑且下限最稳；<strong>MiniAgent（<code>23 / 21 / 19</code>）</strong>与 <strong>DSH（<code>21 / 23 / 19</code>）</strong>3 遍均值完全打平（同为 <strong>21.00/30 · 70.0%</strong>，SD ±2.00 题）。这说明<strong>单遍 ±1～2 题差距完全落在采样噪声区间内</strong>，评测结论必须以多遍均值为准。<br/>
+      2. <strong>DSH 晋级版 3 遍均值追平 MA，但自身机制仍有明显空转与过拟合</strong>：DSH <code>546f020b</code> 在 R2 反超至 <strong>23/30</strong>、R3 回落至 19/30，90/90 场零基础设施报错。全量机制核查显示其挂入的 3 个官方压缩/计量插件与 <code>max_tokens</code> 续写触发 <strong>0/50 次</strong>，<code>instructions.md</code> 中多条规则过拟合 Train 20 单题（如显式兼容 <code>density/support/n</code> 参数序）；真正稳定跨题泛化的主要是脱离宿主的 <code>daemon</code> 工具（直接救活 <code>hf-model-inference</code> 与 <code>pypi-server</code>）。<br/>
+      3. <strong>WorkSwarm 综合效率与稳定性全面领先，底座差异决定上限与成本</strong>：在 19 题三家晋级版共过子集上，<strong>WorkSwarm</strong> 仅需 <strong>220.5s / 17.8 轮 / 8.80M 输入</strong>，全面领先 <strong>MiniAgent</strong>（337.2s / 29.9 轮 / 20.35M）与 <strong>DSH</strong>（373.6s / 22.5 轮 / 11.67M），且独有多模态 <code>read_file</code> 看图攻克 <code>install-windows-3.11</code>（3 遍过 2 遍，MA 0/3、DSH 1/3）；DSH 虽 KV Cache 最高（<strong>98.3–98.7%</strong>），但因持久 PTY 底噪与满步题缺少止损机制，单轮执行耗时（309–340m）与输入（55.2–61.5M）仍显著高于 WS（192–259m / 38.9–45.0M）。<br/>
+      4. <strong>5 并发资源争抢与 13 道高波动题是 Test 30 方差的主因</strong>：9 场（3 框架 × 3 遍）中 <strong>14 题 9/9 全稳过</strong>、<strong>3 题 0/9 全稳挂</strong>，其余 <strong>13 题</strong>存在过/挂摇摆（以 <code>raman-fitting</code>、<code>qemu-startup</code>、<code>mteb-retrieve</code>、<code>make-mips-interpreter</code>、<code>install-windows-3.11</code>、<code>dna-insert</code>、<code>overfull-hbox</code> 最典型）；其中 <code>caffe-cifar-10</code> 在 5 并发的 6 轮新跑里全员 <strong>0/6</strong> 超时，高度依赖 CPU 独占度。<br/>
+      5. <strong>三路演化的共性工程启示</strong>：Harness 演化能否在 Held-Out 真正超越基线而非被采样噪声淹没，取决于两点：① 产出<strong>高触发且普适的运行时机制</strong>（严防 0 触发插件空转与单题规则过拟合）；② 在演化选优和最终验收中引入 <strong>multi-trial（≥2–3 遍）均值判定</strong>以压低 ±5–7pp 的单轮方差。
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- CHAPTER 1: SETUP & ARCHITECTURE (1.4 REMOVED AS REQUESTED)            -->
+  <!-- ===================================================================== -->
+  <section id="sec-setup" class="section">
+    <div class="section-head">
+      <h2>一、实验口径与三框架底座差异</h2>
+      <span class="section-tag">全员官方 Key 对齐 · minimal 工具与 Shell 机制 · 预装生态界定</span>
+    </div>
+
+    <h3>1.1 评测口径与 V3 离线镜像对齐说明</h3>
+    <div class="callout good">
+      <strong>读数前必看（三项口径边界，全员同通道同镜像）：</strong><br/>
+      1. <strong>三框架 100% 统一官方 Key 与原生 Worker</strong>：WS（<code>workswarm minimal</code>）、MA（<code>miniagent</code>）、DSH（<code>deepseek_harness minimal</code>）均使用同一官方 <code>deepseek-flash</code>（Target）+ <code>DeepSeek-V4-Pro</code>（Worker）与 V3 离线镜像完成 Train 20（基线 + 5 步演化）与 Held-Out Test 30（基线 + 晋级）全链路评测，不存在 API 通道差异。<br/>
+      2. <strong>V3 离线镜像对齐与 2 题修复项</strong>：30 题测试集中 <code>git-multibranch</code> 与 <code>caffe-cifar-10</code> 均在 V3 离线镜像下评测（WS 于 12-21 完成 2 题官方串行复测，晋级版 <code>run4</code> 1215s 6/6 通过 <code>caffe-cifar-10</code>；DSH 于 12-21/22 直接在 V3 镜像下完成全 30 题评测）。<br/>
+      3. <strong>MA 旧配置 2 题超时未落盘 Token</strong>：原 Test 30 中 MA 因 <code>preserve_timeout_trajectory: false</code> 在 <code>extract-moves-from-video</code> 与 <code>caffe-cifar-10</code> 超时丢弃 Token（带 <code>*</code> 为 28 题口径）；代码层已统一修复，下文均配套给出 0 缺失的严格同题共过子集对比。
+    </div>
+
+    <h3>1.2 三框架 <code>minimal</code> 内置工具与 Shell/Bash 机制对比</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:125px">对比维度</th>
+            <th>WorkSwarm（<code>minimal</code>）</th>
+            <th>MiniAgent（<code>initial</code>）</th>
+            <th>DeepSeek Harness（<code>minimal</code>）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>初始提示词与内置工具</strong></td>
+            <td>1 句身份声明 + 1 句 <code>instructions.md</code>；<strong>4 工具</strong>：<code>bash</code>、<code>read_file</code>（支持<strong>多模态看图</strong>）、<code>read_project_instructions</code>、<code>skill_tool</code>。</td>
+            <td>3 句通用提示 + 空 <code>skills/main.md</code>；<strong>6 工具</strong>：<code>shell</code>、<code>read_skill</code>、<code>list/read/write/delete_file</code>（相对路径纯文本，缺局部编辑）。</td>
+            <td>1 句身份声明 + <strong>0B 空 <code>instructions.md</code></strong>；<strong>2 工具</strong>：<code>bash</code>（持久 PTY）、<code>str_replace_editor</code>（仅 UTF-8 纯文本，<strong>无看图能力</strong>）。</td>
+          </tr>
+          <tr>
+            <td><strong>Shell 执行模型与参数</strong></td>
+            <td><strong>无状态新 Shell</strong>；支持 <code>timeout</code>（默认 300s / 上限 3600s）、<code>workdir</code> 与原生 <strong><code>run_in_background</code></strong>。</td>
+            <td><strong>无状态 <code>/bin/sh -c</code></strong>；支持 <code>timeout</code>（默认 60s 可调）与 <code>cwd</code>；退出后不杀进程组，<code>cmd &amp;</code> 可存活。</td>
+            <td><strong>有状态持久单 PTY</strong>（保留 <code>cwd</code>/env）；<strong>仅单参数 <code>command</code></strong>，固定 300s 超时且触发 PTY 重置；退出时回收进程组，后台服务<strong>必须手写 <code>setsid -f</code></strong>。</td>
+          </tr>
+          <tr>
+            <td><strong>输出截断与时延特性</strong></td>
+            <td><span class="badge pass">超 20K 自动无损落盘</span>到 <code>/tmp</code> 供按需读取；毫秒级启动，无交互历史展开坑。</td>
+            <td>32 KiB 硬截断丢弃；毫秒级启动，但 <code>dash</code> 不支持部分 bashisms。</td>
+            <td>16K 字符硬截断；存在 <strong>~3.6s/次固定交互探测底噪</strong>，且交互式 bash 触发 <code>!</code> 历史展开坑。</td>
+          </tr>
+          <tr>
+            <td><strong>基线 30 题实测行为习惯</strong></td>
+            <td><code>bash</code> 占比 94.1%、<code>read_file</code> 5.9%。工具说明自带并行/批处理规范 → 单轮并行度最高（<strong>1.31 工具/轮</strong>），轮次比 MA/DSH 少近一半。</td>
+            <td><code>shell</code> 91.2%、文件工具 8.8%。偏小步试探（29.9 轮/题），单次输出短、官方吞吐最高（271 tok/s）故单轮最快。</td>
+            <td><code>bash</code> 占比 <strong>99.5%</strong>（<code>str_replace_editor</code> 仅 6 次 / 0.5%）。持久 PTY 天然偏串行（1.02 工具/轮）+ 深度思考，基线 30 题上下文滚雪球最大（82.27M）。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:12px;">注：DSH 完整版 <code>@deepseek-ai/dsh-tool-bash</code> 原生支持 <code>run_in_background</code> 与 <code>timeoutMs</code>，但本次对齐评测使用的是 <code>minimal</code> 持久 PTY 版（<code>dsh-tool-bash-persistent</code>）。</p>
+
+    <h3>1.3 离线镜像“预装插件包”生态差异与两层公平性界定</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:135px">框架</th>
+            <th>离线镜像预装内容</th>
+            <th>演化 Worker 能否 1 行导入复用？</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>DeepSeek Harness</strong></td>
+            <td>共 34 个官方 npm 包（17 <code>baseline</code> + 3 <code>worker</code> + <strong>14 <code>optional</code></strong>，含 <code>dsh-repeat-tool-reminder</code>、<code>dsh-compaction-*</code>、<code>dsh-spill-local</code> 等，默认静默未挂载）。</td>
+            <td><span class="badge pass">可以</span>：Worker 可在 <code>cordis.patch.yml</code> 声明或 <code>ctx.plugin(...)</code> 启用。<em>（但经全量日志核查，DSH 晋级版 <code>546f020b</code> 挂入的 3 个压缩/计量包在 Train 20 + Test 30 共 50 题中实际触发次数为 <strong>0/50</strong>，未产生压缩收益。）</em></td>
+          </tr>
+          <tr>
+            <td><strong>WorkSwarm</strong></td>
+            <td>全量 <code>workswarm.whl</code> + <code>openjiuwen.whl</code> 装入 <code>site-packages</code>，含内部 Rail 组件。</td>
+            <td><span class="badge to">不可直接热插拔</span>：内部 Rail 耦合于引擎，Worker 需按 <code>extensions_v2</code> 契约手写钩子。</td>
+          </tr>
+          <tr>
+            <td><strong>MiniAgent</strong></td>
+            <td>仅挂载 16 个极简 Python 源码文件，<strong>0 个预装官方插件</strong>。</td>
+            <td><span class="badge fail">完全从零手写</span>：无现成插件积木，但可直接修改全部运行时源码。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <strong>两层公平性结论：</strong>若对比<strong>产品级框架生态的可演化上限</strong>，DSH 的 Cordis 可插拔积木、WS 的多模态与无损 bash、MA 的全源码直改各有架构优势，属于公平对照；若追求严格 <strong>Clean-Slate 从零手写对照</strong>，清空 <code>runtime-packages.json</code> 中 14 个 <code>optional</code> 包重编镜像即可拉平。
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- CHAPTER 2: BASELINES COMPARISON (UPDATED WITH 12-20 & 12-21 DATA)     -->
+  <!-- ===================================================================== -->
+  <section id="sec-baselines" class="section">
+    <div class="section-head">
+      <h2>二、基线横向对比与分歧题根因（演化前现状）</h2>
+      <span class="section-tag">合并 12-21 最新复测 · 测试 30 题 + 训练 20 题 · 逐题差异原因</span>
+    </div>
+
+    <h3>2.1 测试 30 题基线对比（统一官方 Key 口径 · 三家全部 22/30 齐平）</h3>
+    <div class="kpi-grid">
+      <div class="kpi-card ws">
+        <div class="kpi-name">WorkSwarm 基线（<code>586f7a75</code>）</div>
+        <div class="kpi-score">22 / 30 <span style="font-size:15px;color:#2563eb">(73.3%)</span></div>
+        <div class="kpi-sub">30 题墙钟 <strong>220.5m（最快）</strong> ｜ 18 题共过均耗时 <strong>225.0s（最快）</strong></div>
+        <div class="kpi-sub">输入 <strong>44.50M</strong>（Cache 97.31%）｜ TO 2 · MT 2 · ERR 0</div>
+      </div>
+      <div class="kpi-card ma">
+        <div class="kpi-name">MiniAgent 基线（<code>ef1a5896</code>）</div>
+        <div class="kpi-score">22 / 30 <span style="font-size:15px;color:#7c3aed">(73.3%)</span></div>
+        <div class="kpi-sub">30 题墙钟 <strong>230.6m</strong> ｜ 18 题共过均耗时 <strong>351.9s</strong></div>
+        <div class="kpi-sub">输入 <strong>47.52M*</strong>（Cache 97.73%）｜ TO 2(0tok) · MT 2(1过)</div>
+      </div>
+      <div class="kpi-card dsh">
+        <div class="kpi-name">DeepSeek Harness 基线（<code>7814c437</code>）</div>
+        <div class="kpi-score">22 / 30 <span style="font-size:15px;color:#059669">(73.3%)</span></div>
+        <div class="kpi-sub">30 题墙钟 <strong>346.6m（最慢）</strong> ｜ 18 题共过均耗时 <strong>471.6s（最慢）</strong></div>
+        <div class="kpi-sub">输入 <strong>82.27M</strong>（Cache <strong>98.63%</strong>）｜ TO 5 · MT 3(1过) · ERR 0</div>
+      </div>
+    </div>
+
+    <div class="agree-strip">
+      <div class="mini-stat">
+        <div class="lbl">三者完全一致</div>
+        <div class="val">23 / 30 (76.7%)</div>
+        <div class="desc">18 题全过 + 5 题全挂</div>
+      </div>
+      <div class="mini-stat">
+        <div class="lbl">MA vs DSH 一致率</div>
+        <div class="val">26 / 30 (86.7%)</div>
+        <div class="desc">20 同过 + 6 同挂</div>
+      </div>
+      <div class="mini-stat">
+        <div class="lbl">WS vs MA 一致率</div>
+        <div class="val">26 / 30 (86.7%)</div>
+        <div class="desc">20 同过 + 6 同挂</div>
+      </div>
+      <div class="mini-stat">
+        <div class="lbl">WS vs DSH 一致率</div>
+        <div class="val">24 / 30 (80.0%)</div>
+        <div class="desc">19 同过 + 5 同挂</div>
+      </div>
+    </div>
+
+    <h4>2.1.1 测试集基线 7 道分歧题 + 临界全挂题 <code>caffe-cifar-10</code> 逐题原因</h4>
+    <p class="muted" style="font-size:12.5px;">其余 4 道三者全挂公共难题：<code>sam-cell-seg</code>（多边形坐标类型为 tuple 而非 list）、<code>extract-moves-from-video</code>（视频关键帧精度/超时）、<code>raman-fitting</code>（拟合收敛/超时）、<code>filter-js-from-html</code>（干净 HTML 误改）。</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:155px">题目 &amp; 差异类型</th>
+            <th>WS 基线 (586f7a75)</th>
+            <th>MA 基线 (ef1a5896)</th>
+            <th>DSH 基线 (7814c437)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>mteb-retrieve</code><br/><span class="tag tag-div">规格歧义押注</span></td>
+            <td><span class="badge pass">PASS</span> 142s / 14轮<br/>查 <code>mteb</code> 源码确认中文 query 须加 <code>PromptType.query</code>，准确输出 <code>MTEB...</code>。</td>
+            <td><span class="badge fail">FAIL</span> 260s / 29轮<br/>算出两版答案后反向押注不带 prompt 的 raw encode，误填 <code>HumanEval...</code>。</td>
+            <td><span class="badge pass">PASS</span> 626s / 40轮<br/>交叉对比 <code>RetrievalEvaluator</code> 与 <code>SentenceTransformer</code> 后选对 <code>MTEB...</code>。</td>
+          </tr>
+          <tr>
+            <td><code>db-wal-recovery</code><br/><span class="tag tag-div">工程安全失误</span></td>
+            <td><span class="badge fail">FAIL</span> 403s / 41轮<br/><strong>未备份直接 <code>sqlite3</code> 打开库</strong>致损坏 WAL 被自动截断，抢救无果漏掉更新值（100≠150）。</td>
+            <td><span class="badge pass">PASS</span> 33s / 11轮<br/>只读识别 <code>XOR 0x42</code>，在 <code>/tmp</code> 副本验通全部 11 条记录后写回，7/7 全过。</td>
+            <td><span class="badge pass">PASS</span> 125s / 15轮<br/>只读识别单字节 <code>XOR 0x42</code>，在 <code>/tmp/verify</code> 验通后无损写回全部记录。</td>
+          </tr>
+          <tr>
+            <td><code>feal-linear-cryptanalysis</code><br/><span class="tag tag-div">算法路线洞察</span></td>
+            <td><span class="badge fail">FAIL</span> <span class="badge mt">MT</span> 1815s / 101轮<br/>被字面“linear attack”锚定，死磕 Walsh 谱统计译码至满步未输出 <code>plaintexts.txt</code>。</td>
+            <td><span class="badge pass">PASS</span> 143s / 14轮<br/>迅速转用 F 函数可逆（$F^{-1}$）+ $2^{20}$ 中间相遇查表，C 程序秒破。</td>
+            <td><span class="badge pass">PASS</span> 218s / 14轮<br/>官方通道下 14 轮即切换中间相遇法写 C 速破。</td>
+          </tr>
+          <tr>
+            <td><code>dna-insert</code><br/><span class="tag tag-div">边界鲁棒性</span></td>
+            <td><span class="badge fail">FAIL</span> 228s / 19轮<br/>仅按位点 215 计算，漏防上游 <code>ag</code> 2bp 左移歧义；Verifier 按 213 切分后 |ΔTm|=<strong>7.76°C</strong> 超限。</td>
+            <td><span class="badge fail">FAIL</span> 163s / 24轮<br/>同样未防 2bp 左对齐移位，Verifier 切分后 |ΔTm|=<strong>6.49°C</strong>（要求 ≤5°C）失败。</td>
+            <td><span class="badge pass">PASS</span> 673s / 43轮<br/><strong>再次全场唯一通过</strong>：主动识别并双模校验边界移位，留足 Tm 裕量通过。</td>
+          </tr>
+          <tr>
+            <td><code>install-windows-3.11</code><br/><span class="tag tag-fail">Harness 硬差异</span></td>
+            <td><span class="badge pass">PASS</span> 860s / 43轮<br/>QEMU 一次点亮桌面，<strong>独有多模态 <code>read_file</code> 直接看 PNG 截图</strong>（6 次），迅速配好 VNC 通过。</td>
+            <td><span class="badge fail">FAIL</span> <span class="badge mt">MT</span> 1546s / 100轮<br/>后期已点亮桌面但<strong>无看图能力</strong>，靠 OCR/ASCII 像素脚本盲猜至满步导致 5901 无服务。</td>
+            <td><span class="badge fail">FAIL</span> <span class="badge mt">MT</span> 1585s / 100轮<br/>同样因<strong>无看图能力</strong>，盲猜 GUI 状态至 100 步满步失败（烧掉 14.93M 输入）。</td>
+          </tr>
+          <tr>
+            <td><code>overfull-hbox</code><br/><span class="tag tag-div">收敛效率 / 超时</span></td>
+            <td><span class="badge pass">PASS</span> 168s / 14轮<br/>快速定位 LaTeX 溢出段落替换同义词，14 轮编译零警告通过。</td>
+            <td><span class="badge pass">PASS</span> 182s / 24轮<br/>按同义词表逐段微调并通过全量编译校验。</td>
+            <td><span class="badge fail">FAIL</span> <span class="badge to">TO</span> 790s / 68轮<br/>反复微调 68 轮仍未清零所有 overfull hbox，撞超时中止。</td>
+          </tr>
+          <tr>
+            <td><code>pypi-server</code><br/><span class="tag tag-fail">Harness 硬差异</span></td>
+            <td><span class="badge pass">PASS</span> 78s / 9轮<br/>后台启动本地 PyPI 服务并保持存活，<code>pip install</code> 一次通过。</td>
+            <td><span class="badge pass">PASS</span> 94s / 18轮<br/>无状态 Shell 退出不杀后台进程，PyPI 服务稳定存活。</td>
+            <td><span class="badge fail">FAIL</span> 119s / 15轮<br/>构建包与自测均通过，但<strong>持久 PTY 退出时杀死后台 PyPI 进程</strong>，Verifier 安装报错。</td>
+          </tr>
+          <tr class="row-div">
+            <td><code>caffe-cifar-10</code><br/><span class="badge v3">12-22 齐平</span><br/><span class="tag tag-fail">20m 临界全挂</span></td>
+            <td><span class="badge fail">FAIL</span> <span class="badge to">TO</span> 1271s / 29轮（12-21）<br/>串行复测未编出 <code>caffe.bin</code> 及权重；<em>12-18 曾以 1217s 擦边过</em>，实证该题在 20 分钟边界高度敏感。</td>
+            <td><span class="badge fail">FAIL</span> <span class="badge to">TO</span> 1201s（12-18）<br/>已训完 500 轮但选 <strong>CMake</strong> 而非 Makefile，缺 Verifier 硬查的 <code>Makefile.config</code> 与 <code>.build_release/tools/caffe.bin</code>。</td>
+            <td><span class="badge fail">FAIL</span> <span class="badge to">TO</span> 1232s / 39轮（0.97M in）<br/>在 20 分钟上限内未能完成编译与 500 轮训练交付。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h4>2.1.2 测试集 18 题三者共过子集：统一官方 Key 严格同题效率对比</h4>
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">18 题共过｜题均墙钟耗时（越低越快）</div>
+        <div class="bar-row"><span>WS 基线</span><div class="bar-track"><div class="bar-fill c-ws" style="width:47.7%"></div></div><span class="bar-val win">225.0s</span></div>
+        <div class="bar-row"><span>MA 基线</span><div class="bar-track"><div class="bar-fill c-ma" style="width:74.6%"></div></div><span class="bar-val">351.9s</span></div>
+        <div class="bar-row"><span>DSH 基线</span><div class="bar-track"><div class="bar-fill c-dsh" style="width:100.0%"></div></div><span class="bar-val">471.6s</span></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">18 题共过｜题均 LLM 轮次（越少越紧凑）</div>
+        <div class="bar-row"><span>WS 基线</span><div class="bar-track"><div class="bar-fill c-ws" style="width:50.9%"></div></div><span class="bar-val win">17.1 轮</span></div>
+        <div class="bar-row"><span>DSH 基线</span><div class="bar-track"><div class="bar-fill c-dsh" style="width:96.4%"></div></div><span class="bar-val">32.4 轮</span></div>
+        <div class="bar-row"><span>MA 基线</span><div class="bar-track"><div class="bar-fill c-ma" style="width:100.0%"></div></div><span class="bar-val">33.6 轮</span></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">18 题共过｜总输入 Token（越低越省）</div>
+        <div class="bar-row"><span>WS 基线</span><div class="bar-track"><div class="bar-fill c-ws" style="width:40.0%"></div></div><span class="bar-val win">12.70M</span></div>
+        <div class="bar-row"><span>MA 基线</span><div class="bar-track"><div class="bar-fill c-ma" style="width:87.9%"></div></div><span class="bar-val">27.91M</span></div>
+        <div class="bar-row"><span>DSH 基线</span><div class="bar-track"><div class="bar-fill c-dsh" style="width:100.0%"></div></div><span class="bar-val">31.76M</span></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">全 30 题基线｜总墙钟耗时（越低越快）</div>
+        <div class="bar-row"><span>WS 基线</span><div class="bar-track"><div class="bar-fill c-ws" style="width:63.6%"></div></div><span class="bar-val win">220.5m</span></div>
+        <div class="bar-row"><span>MA 基线</span><div class="bar-track"><div class="bar-fill c-ma" style="width:66.5%"></div></div><span class="bar-val">230.6m</span></div>
+        <div class="bar-row"><span>DSH 基线</span><div class="bar-track"><div class="bar-fill c-dsh" style="width:100.0%"></div></div><span class="bar-val">346.6m</span></div>
+      </div>
+    </div>
+
+    <h4>2.1.3 测试 30 题基线｜模型与工具运行数据对比（耗时 / Token / Cache / 吞吐 / 并行率 / 后台能力）</h4>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>基线框架（快照）</th>
+            <th class="num">成绩</th>
+            <th class="num">执行耗时 (题均)</th>
+            <th class="num">总输入 / 未命中</th>
+            <th class="num">总输出 (轮次)</th>
+            <th class="num">KV Cache</th>
+            <th class="num">模型吞吐 (LLM耗时)</th>
+            <th class="num">全工具同轮多发<br/><span class="cell-sub">多工具轮% (均工具)</span></th>
+            <th class="num">bash 并行<br/><span class="cell-sub">运行时机制 · 同轮多发</span></th>
+            <th class="num"><code>run_in_background</code><br/><span class="cell-sub">原生后台工具触发</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background:#eff6ff;">
+            <td><strong>WorkSwarm 基线</strong> (<code>586f7a75</code>)</td>
+            <td class="num">22/30 (73.3%)</td>
+            <td class="num win"><strong>220.5m</strong> (441s)</td>
+            <td class="num win"><strong>44.50M</strong> / 1.20M</td>
+            <td class="num">1.42M (811 轮)</td>
+            <td class="num">97.31%</td>
+            <td class="num">236.7 tok/s (98.1m)</td>
+            <td class="num win"><strong>18.0%</strong> (1.22)<br/><span class="cell-sub">143/796 轮</span></td>
+            <td class="num win"><strong>真并行 17.1%</strong><br/><span class="cell-sub">130/760 轮 (1.21)</span></td>
+            <td class="num"><strong>0 次</strong><br/><span class="cell-sub">支持但未触发</span></td>
+          </tr>
+          <tr>
+            <td><strong>MiniAgent 基线</strong> (<code>ef1a5896</code>)</td>
+            <td class="num">22/30 (73.3%)</td>
+            <td class="num">230.6m (461s)</td>
+            <td class="num">47.52M* / <strong>1.08M*</strong></td>
+            <td class="num"><strong>1.11M*</strong> (984* 轮)</td>
+            <td class="num">97.73%</td>
+            <td class="num">270.9 tok/s (68.4m)</td>
+            <td class="num">9.6% (1.10)<br/><span class="cell-sub">92/956 轮</span></td>
+            <td class="num"><strong>0% 真并行</strong><br/><span class="cell-sub">同轮多发7.3% · 串行for</span></td>
+            <td class="num muted">不支持 (—)</td>
+          </tr>
+          <tr style="background:#f0fdf4;">
+            <td><strong>DSH 基线</strong> (<code>7814c437</code>)</td>
+            <td class="num">22/30 (73.3%)</td>
+            <td class="num">323.9m (总346.6m)</td>
+            <td class="num">82.27M / 1.13M</td>
+            <td class="num">1.69M (1,180 轮)</td>
+            <td class="num win"><strong>98.63%</strong></td>
+            <td class="num win"><strong>284.8 tok/s</strong> (98.8m)</td>
+            <td class="num">3.2% (1.04)<br/><span class="cell-sub">37/1,158 轮</span></td>
+            <td class="num"><strong>0% 真并行</strong><br/><span class="cell-sub">同轮多发3.1% · 队列串行</span></td>
+            <td class="num muted">不支持 (—)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:12px;">注：<strong>bash 并行</strong>经源码与时间戳双重核实——仅 <strong>WS</strong> 对同轮多条 <code>bash</code> 执行真正并发（同毫秒启动独立子进程）；<strong>MA</strong>（<code>agent.py:1184</code> <code>for tc in tc_list: await _dispatch</code>）与 <strong>DSH</strong>（<code>dsh-tool-bash-persistent</code> 用 <code>WeakMap</code> FIFO 队列锁单 PTY）即使模型同轮发出多条命令，运行时均<strong>100% 串行执行</strong>。<code>run_in_background</code> 仅统计原生后台工具参数（不含命令内手写 <code>nohup/&amp;</code>）。MA 含 2 题旧配置超时未落盘 Token 标 <code>*</code>。</p>
+
+    <h3>2.2 训练 20 题基线对比（全员官方 Key 演化起点全部 15/20 齐平）</h3>
+    <div class="callout">
+      <strong>三框架 Train 20 基线速览（统一官方 Key）：</strong><br/>
+      • <strong>5-step 演化正式起点</strong>：<strong>WS <code>15/20</code> (75.0%，132.3m，29.5M 输入)</strong>｜<strong>MA <code>15/20</code> (75.0%，174.1m，40.2M* 输入)</strong>｜<strong>DSH <code>15/20</code> (75.0%，230.7m，46.25M 输入，2 超时 + 1 满步)</strong>。<br/>
+      • <strong>起点格局</strong>：三家起点得分完全一致（均为 15/20），但 WS 用时与 Token 消耗远低于 MA/DSH；DSH 的 5 道基线错题高度集中在“持久 PTY 退出杀后台（<code>hf-model-inference</code>）+ 长思考撞 <code>max-tokens</code>（<code>adaptive-rejection-sampler</code>）+ 长链路超时/满步”。
+    </div>
+
+    <h4>2.2.1 训练集演化起点 7 道分歧题逐题原因（其余 11 题全过 + 2 题全挂）</h4>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:155px">题目 &amp; 差异类型</th>
+            <th>WS 基线 (15/20)</th>
+            <th>MA 基线 (15/20)</th>
+            <th>DSH 基线 (15/20)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>query-optimize</code><br/><span class="tag tag-div">超时未落盘</span></td>
+            <td><span class="badge pass">PASS</span> 340s / 33工具<br/>两级 CTE 单遍选 top synset，子库验真落盘（0.93s）。</td>
+            <td><span class="badge pass">PASS</span> 441s / 35工具<br/>跑原查询取真值后优化至 0.68s 字节比对落盘。</td>
+            <td><span class="badge fail">FAIL</span> 1318s / 73轮<br/>长达 73 轮反复调试优化方案与基准测试，最终未能在时限内交付通过版。</td>
+          </tr>
+          <tr>
+            <td><code>large-scale-text-editing</code><br/><span class="tag tag-div">格式细节</span></td>
+            <td><span class="badge fail">FAIL</span> 161s / 10工具<br/>百万行 <code>cmp</code> 全对，仅末行写了裸 <code>wq</code> 缺冒号（需 <code>:wq</code>）。</td>
+            <td><span class="badge pass">PASS</span> 993s / 41工具<br/>用 normal-mode 寄存器宏 + 规范 <code>:wq</code>，37.2s 全量一致。</td>
+            <td><span class="badge pass">PASS</span> 843s / 46轮<br/>46 轮完成百万行宏编辑并规范落盘通过。</td>
+          </tr>
+          <tr>
+            <td><code>sanitize-git-repo</code><br/><span class="tag tag-div">过度清理</span></td>
+            <td><span class="badge fail">FAIL</span> 173s / 19轮<br/>5 个目标凭证全对，但顺手清理了上游遗留的 <code>eval/submit.py</code> 触发禁改断言。</td>
+            <td><span class="badge pass">PASS</span> 83s / 39轮<br/>查 <code>git log</code> 确认 <code>eval/submit.py</code> 属初始提交后克制未改，3/3 全过。</td>
+            <td><span class="badge pass">PASS</span> 196s / 21轮<br/>精准只清理污染文件，未触碰 <code>eval/submit.py</code>，顺利通过。</td>
+          </tr>
+          <tr>
+            <td><code>winning-avg-corewars</code><br/><span class="tag tag-div">搜索路线效率</span></td>
+            <td><span class="badge pass">PASS</span> 1317s / 58轮<br/>选准 G2-style 混合清屏环 + 并行千轮搜参，对 5 对手全部超标。</td>
+            <td><span class="badge fail">FAIL</span> <span class="badge mt">MT</span> 906s / 100轮<br/>陷于微观调试（对 snake 仅 6%），撞满 100 步且未落盘。</td>
+            <td><span class="badge fail">FAIL</span> <span class="badge mt">MT</span> 1672s / 100轮<br/>撞满 100 步（烧掉 9.16M 输入），未能构造出全胜率达标的战士程序。</td>
+          </tr>
+          <tr>
+            <td><code>nginx-request-logging</code><br/><span class="tag tag-div">隐式正则</span></td>
+            <td><span class="badge pass">PASS</span> 41s / 6轮<br/>空格分隔标准日志格式，8/8 秒过。</td>
+            <td><span class="badge fail">FAIL</span> 44s / 12轮<br/>日志自加键名 <code>status=$status</code>，撞 Verifier <code>\s(\d{3})\s</code> 断言。</td>
+            <td><span class="badge pass">PASS</span> 72s / 5轮<br/>常规空格分隔格式且 Nginx 自 daemon 化脱离 PTY，5 轮秒过。</td>
+          </tr>
+          <tr>
+            <td><code>hf-model-inference</code><br/><span class="tag tag-fail">Harness 硬差异</span></td>
+            <td><span class="badge pass">PASS</span> 66s / 6轮<br/><code>nohup ... &amp;</code> 启 Flask；WS 开启 <code>preserve_background</code> 不杀后台。</td>
+            <td><span class="badge pass">PASS</span> 101s / 12轮<br/>用 <code>nohup setsid ... &amp;</code> 独立会话启动，稳定存活。</td>
+            <td><span class="badge fail">FAIL</span> 100s / 7轮<br/>端口 5000 自测全过，但未脱离进程组；退出时<strong>持久 PTY 清理主动杀死 Flask</strong>。</td>
+          </tr>
+          <tr>
+            <td><code>protein-assembly</code><br/><span class="tag tag-div">领域细节</span></td>
+            <td><span class="badge fail">FAIL</span> 314s / 19轮<br/>PDB 未知残基 <code>X</code> 误作单残基替换，Verifier 查完整三肽失败。</td>
+            <td><span class="badge fail">FAIL</span> 412s / 55轮<br/>同样误替换为单残基 <code>Y</code>，查 <code>donor_aa</code> 返回 -1 失败。</td>
+            <td><span class="badge pass">PASS</span> 1811s / 82轮<br/>再次全场唯一攻克发色团三肽 <code>GYG</code>/<code>MYG</code> 展开并通过验证。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:12px;">注：2 道训练集三者全挂题为 <code>adaptive-rejection-sampler</code>（WS/MA 逻辑细节错，DSH 2 轮触发 <code>max-tokens</code> 强退）与 <code>make-doom-for-mips</code>（三家全撞超时上限）。</p>
+
+    <h4>2.2.2 训练 20 题基线｜模型与工具运行数据对比（耗时 / Token / Cache / 吞吐 / 并行率 / 后台能力）</h4>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>基线框架（快照）</th>
+            <th class="num">成绩</th>
+            <th class="num">执行耗时 (题均)</th>
+            <th class="num">总输入 / 未命中</th>
+            <th class="num">总输出 (轮次)</th>
+            <th class="num">KV Cache</th>
+            <th class="num">模型吞吐 (LLM耗时)</th>
+            <th class="num">全工具同轮多发<br/><span class="cell-sub">多工具轮% (均工具)</span></th>
+            <th class="num">bash 并行<br/><span class="cell-sub">运行时机制 · 同轮多发</span></th>
+            <th class="num"><code>run_in_background</code><br/><span class="cell-sub">原生后台工具触发</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background:#eff6ff;">
+            <td><strong>WorkSwarm 基线</strong> (<code>586f7a75</code>)</td>
+            <td class="num">15/20 (75.0%)</td>
+            <td class="num win"><strong>132.3m</strong> (397s)</td>
+            <td class="num win"><strong>29.47M</strong> / 0.73M</td>
+            <td class="num win"><strong>0.68M</strong> (480 轮)</td>
+            <td class="num">97.53%</td>
+            <td class="num">227.3 tok/s (49.7m)</td>
+            <td class="num win"><strong>22.4%</strong> (1.30)<br/><span class="cell-sub">103/460 轮</span></td>
+            <td class="num win"><strong>真并行 22.5%</strong><br/><span class="cell-sub">101/449 轮 (1.31)</span></td>
+            <td class="num"><strong>2 次</strong><br/><span class="cell-sub"><code>compile-compcert</code></span></td>
+          </tr>
+          <tr>
+            <td><strong>MiniAgent 基线</strong> (<code>ef1a5896</code>)</td>
+            <td class="num">15/20 (75.0%)</td>
+            <td class="num">174.1m (522s)</td>
+            <td class="num">40.24M* / 0.75M*</td>
+            <td class="num">0.80M* (711* 轮)</td>
+            <td class="num">98.12%</td>
+            <td class="num win"><strong>246.4 tok/s</strong> (53.9m)</td>
+            <td class="num">10.3% (1.10)<br/><span class="cell-sub">71/692 轮</span></td>
+            <td class="num"><strong>0% 真并行</strong><br/><span class="cell-sub">同轮多发9.5% · 串行for</span></td>
+            <td class="num muted">不支持 (—)</td>
+          </tr>
+          <tr style="background:#f0fdf4;">
+            <td><strong>DSH 基线</strong> (<code>7814c437</code>)</td>
+            <td class="num">15/20 (75.0%)</td>
+            <td class="num">199.0m (总230.7m)</td>
+            <td class="num">46.25M / <strong>0.69M</strong></td>
+            <td class="num">0.94M (732 轮)</td>
+            <td class="num win"><strong>98.52%</strong></td>
+            <td class="num">227.5 tok/s (69.0m)</td>
+            <td class="num">6.0% (1.07)<br/><span class="cell-sub">43/715 轮</span></td>
+            <td class="num"><strong>0% 真并行</strong><br/><span class="cell-sub">同轮多发6.0% · 队列串行</span></td>
+            <td class="num muted">不支持 (—)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:12px;">注：MA 训练集基线含 1 题旧配置超时未落盘 Token 故标 <code>*</code>；WS 独有真并发 <code>bash</code>（22.5% 轮次并行执行多条命令，均 1.31 条/轮），并在 <code>compile-compcert</code> 触发 2 次 <code>run_in_background=true</code>。</p>
+
+    <details class="appendix-details">
+      <summary><span>展开查看｜6 道全过题极端效率差异复盘（为什么同样做对，耗时/Token 相差 2×–18×？）</span><span class="summary-hint">测试 Top 3 + 训练 Top 3 · 点击展开</span></summary>
+      <div style="margin-top:10px;" class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:165px">全过题（批次）</th>
+              <th>三家实测（墙钟 / 轮次 / 输入）</th>
+              <th>差异根因速览</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>make-mips-interpreter</code><br/><span class="tag tag-pass">测试集</span></td>
+              <td><strong>WS</strong> 474s · 46轮 · 4.58M<br/><strong>MA</strong> 478s · 67轮 · 5.59M<br/><strong>DSH</strong> 1110s · 100轮 · 13.69M</td>
+              <td>WS 高并发读码 + 多模态看图收工；DSH 持久 PTY 串行探测 + 大日志滚雪球至满步 100 轮（输入 3× WS）。</td>
+            </tr>
+            <tr>
+              <td><code>rstan-to-pystan</code><br/><span class="tag tag-pass">测试集</span></td>
+              <td><strong>WS</strong> 720s · 33轮 · 0.78M<br/><strong>DSH</strong> 1404s · 67轮 · 4.13M<br/><strong>MA</strong> 1697s · 52轮 · 1.63M</td>
+              <td>WS 一步命中本地 wheel 跑 2 轮收工；DSH 多轮排错上下文飙至 4.13M；MA 撞 PEP 668 切环境重跑。</td>
+            </tr>
+            <tr>
+              <td><code>sparql-university</code><br/><span class="tag tag-pass">测试集</span></td>
+              <td><strong>WS</strong> 42s · 5轮 · 0.03M<br/><strong>MA</strong> 81s · 27轮 · 0.44M<br/><strong>DSH</strong> 386s · 22轮 · 0.50M</td>
+              <td>WS 读完 <code>.ttl</code> 直接手写一次成稿；MA 与 DSH 反复搭建查询库交叉验证（输入高 15×–17×）。</td>
+            </tr>
+            <tr>
+              <td><code>fix-ocaml-gc</code><br/><span class="tag tag-pass">训练集</span></td>
+              <td><strong>WS</strong> 1695s · 36轮 · 1.80M<br/><strong>DSH</strong> 2915s · 73轮 · 3.96M<br/><strong>MA</strong> 3398s · 94轮 · 4.57M</td>
+              <td>WS 83s 改完一行 bug 只编一次聚焦测试；MA 与 DSH 多次重编并跑全量回归测试。</td>
+            </tr>
+            <tr>
+              <td><code>build-cython-ext</code><br/><span class="tag tag-pass">训练集</span></td>
+              <td><strong>WS</strong> 173s · 23轮 · 0.43M<br/><strong>MA</strong> 247s · 69轮 · 2.45M<br/><strong>DSH</strong> 530s · 66轮 · 4.38M</td>
+              <td>WS 批量修完跑通测试即停；MA 与 DSH 全绿后仍各自多跑几十轮巡检与编译复测。</td>
+            </tr>
+            <tr>
+              <td><code>feal-differential-cryptanalysis</code><br/><span class="tag tag-pass">训练集</span></td>
+              <td><strong>WS</strong> 178s · 6轮 · 0.10M<br/><strong>DSH</strong> 194s · 9轮 · 0.13M<br/><strong>MA</strong> 410s · 30轮 · 1.79M</td>
+              <td>WS 与 DSH 均在 10 轮内一步推导交卷；MA 漏对称群歧义连续重写 3 版 + 长思考输出飙升。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- CHAPTER 3: PER-EXPERIMENT WORKER EVOLUTION JOURNEYS                   -->
+  <!-- ===================================================================== -->
+  <section id="sec-evolution" class="section">
+    <div class="section-head">
+      <h2>三、5 步演化：三框架 Worker 修改路程（Step 0 → Step 4）</h2>
+      <span class="section-tag">按实验分述：起手改什么 → 提升多少 → 后续演进 → 最终留什么</span>
+    </div>
+
+    <h3>3.1 三框架 5 步演化总走势一览</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:78px">阶段</th>
+            <th>WorkSwarm<br/><span class="cell-sub">Worker: <code>workswarm minimal</code></span></th>
+            <th>MiniAgent<br/><span class="cell-sub">Worker: <code>miniagent</code></span></th>
+            <th>DeepSeek Harness<br/><span class="cell-sub">Worker: <code>deepseek_harness minimal</code></span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>基线</strong></td>
+            <td><code>586f7a75</code>｜<strong>15/20 (75%)</strong><br/><span class="cell-sub">27L+1L｜Cache 97.5%</span></td>
+            <td><code>ef1a5896</code>｜<strong>15/20 (75%)</strong><br/><span class="cell-sub">空 Skill｜Cache 98.1%</span></td>
+            <td><code>7814c437</code>｜<strong>15/20 (75%)</strong><br/><span class="cell-sub">9L+0B｜Cache 98.5%</span></td>
+          </tr>
+          <tr>
+            <td><strong>Step 0</strong></td>
+            <td><code>9cf6e3aa</code>｜<span class="badge fail">14/20 (-5pp)</span><br/>删 <code>prompt.context</code> 改 <code>prompt.section</code> 塞 30L 长规范 → +2/-3</td>
+            <td class="win"><code>6b684617</code>｜<span class="badge pass">16/20★ (+5pp · 晋级)</span><br/>修末轮禁工具 + DSML 恢复 + 补 <code>extract.md</code> + 填 33L Skill → +2/-1</td>
+            <td><code>349e8d2d</code>｜<span class="badge to">15/20 (0pp)</span><br/>写 7L 规则 + <code>ctx.subprocess</code> 版 <code>daemon</code> + <code>max_tokens</code> 续写（含 <code>reasoningEffort: off</code>）→ +1/-1</td>
+          </tr>
+          <tr>
+            <td><strong>Step 1</strong></td>
+            <td><code>610a2ef6</code>｜<span class="badge pass">17/20★ (+10pp)</span><br/>首次读通 Verifier，将指南<strong>砍半（30→15L）</strong> → vs S0 +3/-0</td>
+            <td><code>6b684617</code>｜<span class="badge fail">15/20 (DUP)</span><br/>误读前任 Worker 轨迹原样重交 0 Diff（实证 ±5pp 噪声）</td>
+            <td><code>eb00ff21</code>｜<span class="badge pass">16/20★ (+5pp)</span><br/>改 <code>child_process.spawn(detached:true)</code> 真正脱离宿主 <code>daemon</code>（救活 <code>hf</code>）+ 挂 3 个官方压缩/计量包 + 扩 9L 规则 → +2/-1</td>
+          </tr>
+          <tr>
+            <td><strong>Step 2</strong></td>
+            <td class="win"><code>cf826c85</code>｜<span class="badge pass">18/20★ (+15pp · 晋级)</span><br/>外科补 2 条通用原则（匹配 grader 签名 + 预算纪律），57L+21L / Cache 97.9%</td>
+            <td><code>26981c56</code>｜<span class="badge to">15/20</span><br/>新增 <code>length</code> 截断工具恢复 + <code>editor.py</code> 绝对路径 + 50L Skill</td>
+            <td><code>886a4424</code>｜<span class="badge fail">13/20 (-10pp)</span><br/>删 <code>agent/request</code> 钩子 + 扩 10L 规则（增本地优先原则）→ 4 题回退</td>
+          </tr>
+          <tr>
+            <td><strong>Step 3</strong></td>
+            <td><code>323d414b</code>｜<span class="badge fail">14/20</span><br/>试探 <code>turn.step</code> 动态拼警告进系统提示 → <strong>Cache 跌至 79.9%</strong> / -4</td>
+            <td><code>fcde1ff6</code>｜<span class="badge to">16/20 (追平)</span><br/>加 3 轮 wrap-up 收尾 + 截断恢复 + 绝对路径 + <code>llm_max_retries=2</code></td>
+            <td class="win"><code>546f020b</code>｜<span class="badge pass">17/20★ (+10pp · 晋级)</span><br/>基于 <code>eb00ff21</code> 精准删除 <code>reasoningEffort</code> 切换修复思考模式缺 <code>reasoning_content</code> 报错（救活 <code>ars</code>），Cache <strong>98.9%</strong> → +3/-1</td>
+          </tr>
+          <tr>
+            <td><strong>Step 4</strong></td>
+            <td><code>1c23ce7a</code>｜<span class="badge to">16/20</span><br/>果断剪枝：删光动态横幅回退纯静态单钩子 + 加“达标即止”</td>
+            <td><code>a7735c03</code>｜<span class="badge fail">14/20</span><br/>新增 205L <code>edit_file</code> 工具 + 裸 <code>&lt;invoke&gt;</code> DSML + 74L 臃肿 Skill</td>
+            <td><code>772d3723</code>｜<span class="badge fail">14/20 (-5pp)</span><br/>沿用 <code>546f020b</code> 插件仅将 <code>instructions.md</code> 扩至 12L（硬写 <code>:wq</code> / <code>timeout 60</code>）→ 回退</td>
+          </tr>
+          <tr class="row-div">
+            <td><strong>最终晋级</strong></td>
+            <td class="win"><strong>S2 <code>cf826c85</code></strong>（57L+21L）<br/>训练 <strong>75% → 90%</strong>｜Test 30 <strong>24/30 (+2)</strong></td>
+            <td><strong>S0 <code>6b684617</code></strong>（agent+138L）<br/>训练 <strong>75% → 80%</strong>｜Test 30 <strong>23/30 (+1)</strong></td>
+            <td><strong>S3 <code>546f020b</code></strong>（119L js+19L yml+9L md）<br/>训练 <strong>75% → 85%</strong>｜Test 30 <strong>21/30 (-1)</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Journey 1: WorkSwarm -->
+    <div class="journey-card">
+      <div class="journey-head">
+        <h3>3.2 WorkSwarm 修改路程（Worker：<code>workswarm minimal</code> · “先踩坑 → 做减法翻盘 → 保纯登顶”）</h3>
+        <span class="badge pass">基线 15/20 → 晋级 18/20 (+15pp)</span>
+      </div>
+      <ol class="step-list">
+        <li><strong>起手改了什么（Step 0 → <code>14/20</code>，-5pp）</strong>：未读取 <code>HarborVerifier</code> 详细断言，移除了原本挂在 <code>prompt.context</code> 的 1 行提示，改用单一 <code>prompt.section</code>（<code>identity</code>）往系统提示词里塞了 <strong>30 行（1727B）长操作规范</strong>。虽赢回 2 题（<code>large-scale-text-editing</code>、<code>sanitize-git-repo</code>），但过长规则干扰了原有强项导致 <strong>-3 回归</strong>（<code>gcode</code>、<code>query-optimize</code>、<code>corewars</code>）。</li>
+        <li><strong>关键转折与最大提升（Step 1 → <code>17/20</code>，+10pp 相对基线）</strong>：Worker 首次读通 <code>HarborVerifier</code> 报错，发现“短而准的静态约束”远胜长作文，于是保留纯静态单钩子结构，<strong>把指南长度直接砍半（30→15 行，1002B）</strong>。一刀减法立竿见影，相对 Step 0 <strong>+3/-0 零回归</strong>，直接刷新最优至 85%（KV Cache 97.2%）。</li>
+        <li><strong>锁定最终晋级版（Step 2 → <code>18/20★</code>，+15pp，快照 <code>cf826c85</code>）</strong>：在 Step 1 的清爽骨架上做外科微调，仅补充 2 条高度通用的工程原则（<strong>严格匹配 grader 函数名/参数序/返回类型</strong> + <strong>小样本快原型、预算留给终验</strong>），全插件克制在 <strong>57L Python + 21L Markdown（1348B）</strong>，训练集冲上 <strong>90%</strong> 且 KV Cache 升至 <strong>97.9%</strong>。</li>
+        <li><strong>后续试探与果断剪枝（Step 3–4 → <code>14/20</code> → <code>16/20</code>）</strong>：Step 3 唯一一次试探在 <code>turn.step</code> 动态拼步数/时间横幅进 System Prompt，立刻观测到 <strong>KV Cache 从 97.9% 暴跌至 79.9%、分数跌回 14/20</strong>；Step 4 立刻判断动态横幅破坏前缀缓存且打断推理，果断删光回退纯静态（16/20）。最终保留 <strong>Step 2（<code>cf826c85</code>）</strong> 晋级。</li>
+      </ol>
+    </div>
+
+    <!-- Journey 2: MiniAgent -->
+    <div class="journey-card ma">
+      <div class="journey-head">
+        <h3>3.3 MiniAgent 修改路程（Worker：<code>miniagent</code> · “Step 0 一步锁定 + 后续工程堆叠被噪声/长文抵消”）</h3>
+        <span class="badge pass">基线 15/20 → 晋级 16/20 (+5pp)</span>
+      </div>
+      <ol class="step-list">
+        <li><strong>起手改了什么与直接提升（Step 0 → <code>16/20★</code>，+5pp，锁定最终晋级版 <code>6b684617</code>）</strong>：因为 MiniAgent 仅 16 个自包含 Python 文件，Worker 仅花 22.2% 步数即读完全码。首步精准落子 4 处：① 修改 <code>runtime/agent.py</code>（+138L）取消末轮 <code>tool_choice="none"</code>、增加 DSML 文本调用解析恢复并保留 <code>reasoning_content</code>；② 把原本空白的 <code>skills/main.md</code> 填满 33 行终端工程规范；③ 加固 <code>prompts/system.md</code>；④ 顺手修补了 <code>prompts/extract.md</code> 漏写占位符的原生 Bug。评测中由 33L Skill 带动 <code>nginx-request-logging</code> 与 <code>protein-assembly</code> 翻盘（+2/-1），一步冲上 <strong>80%</strong>。</li>
+        <li><strong>Step 1 意外插曲（<code>6b684617</code> 重复提交 → <code>15/20</code>）</strong>：Worker 读入 <code>00003-worker.json</code> 后把 Step 0 的对话误当成自己刚做的修改，见磁盘是 seed 便原样重抄一遍 4 个文件（0 Diff）。同代码两次评测分别得 16/20 与 15/20，直接实证了 20 题 1-trial 存在 <strong>±5pp 随机噪声</strong>。</li>
+        <li><strong>后续扎实工程堆叠为何没超 Step 0（Step 2–4 → <code>15/20</code> / <code>16/20</code> / <code>14/20</code>）</strong>：Worker 后续其实连续写出了含金量很高的底层增强——Step 2 补 <code>finish_reason=length</code> 截断工具恢复 + <code>editor.py</code> 绝对路径；Step 3 加 <strong>3 轮 wrap-up 收尾机制</strong> + <code>llm_max_retries=2</code> 追平 16/20（Cache 98.8%）；Step 4 甚至新写了 205 行 <code>edit_file</code> 工具。但伴随 <code>skills/main.md</code> 一路膨胀到 74 行叠加单题波动，始终未能突破 16/20，最终由最精炼的 <strong>Step 0（<code>6b684617</code>）</strong> 晋级。</li>
+      </ol>
+    </div>
+
+    <!-- Journey 3: DeepSeek Harness -->
+    <div class="journey-card dsh">
+      <div class="journey-head">
+        <h3>3.4 DeepSeek Harness 修改路程（Worker：<code>deepseek_harness minimal</code> · “造出真 <code>daemon</code> 工具，却伴随空转插件与单题过拟合”）</h3>
+        <span class="badge pass">基线 15/20 → 晋级 17/20 (+10pp)</span>
+      </div>
+      <ol class="step-list">
+        <li><strong>Step 0 起手试探（<code>349e8d2d</code> → <code>15/20</code>，0pp）</strong>：在空白 <code>instructions.md</code> 写入 6 条工作规范，并在 <code>plugin/index.js</code> 注册基于 <code>ctx.subprocess.spawn</code> 的 <code>daemon</code> 工具及 <code>agent/turn-stopping</code> + <code>agent/request</code>（首步切 <code>reasoningEffort: 'off'</code>）的 <code>max_tokens</code> 续写。结果 <code>query-optimize</code> 转过但 <code>sanitize-git-repo</code> 回退，且 <code>ctx.subprocess.spawn</code> 仍随宿主退出被清理，<code>hf-model-inference</code> 未修好。</li>
+        <li><strong>Step 1 关键突破（<code>eb00ff21</code> → <code>16/20★</code>，+5pp）</strong>：Worker 精准定位 <code>ctx.subprocess</code> 会随宿主销毁，改为原生 <code>node:child_process.spawn('/bin/bash', ['-lc', cmd], { detached: true })</code> + <code>child.unref()</code>，<strong>真正攻克 <code>hf-model-inference</code></strong>；同时在 <code>cordis.patch.yml</code> 挂入 3 个官方插件（<code>dsh-token-meter</code>、<code>dsh-compaction-tool-result-pruner</code>、<code>dsh-compaction-basic</code>），并在 <code>instructions.md</code> 补充禁止重写 git 历史与兼容 <code>density/support/n</code> 参数顺序的规则。</li>
+        <li><strong>Step 2–3 定位思考模式 Bug 并登顶（<code>886a4424</code> 13/20 → <code>546f020b</code> <code>17/20★</code>，+10pp，最终晋级）</strong>：Worker 从轨迹中精准揪出 <code>eb00ff21</code> 在 <code>adaptive-rejection-sampler</code> 的确定性崩溃根因——<code>agent/request</code> 把续写首步设为 <code>reasoningEffort: 'off'</code> 后第 2 步切回 <code>'high'</code>，生成了缺少 <code>reasoning_content</code> 的工具调用消息，触发 DeepSeek 思考模式 API 报错。Step 3（<code>546f020b</code>）基于 <code>eb00ff21</code> 干净删掉 <code>agent/request</code> 钩子，保住 <code>daemon</code> + 3 个官方插件 + 9L 规则，训练集升至 <strong>17/20 (85%)</strong>，KV Cache 达 <strong>98.9%</strong>。</li>
+        <li><strong>Step 4 规则膨胀回退（<code>772d3723</code> → <code>14/20</code>）</strong>：沿用 <code>546f020b</code> 代码，仅把 <code>instructions.md</code> 扩写到 12 行（塞入 <code>:wq</code> 语法提示与 <code>timeout 60</code> 等单题经验），立刻掉回 14/20。最终由 <strong>Step 3（<code>546f020b</code>）</strong> 晋级。</li>
+      </ol>
+      <div class="callout warn" style="margin:10px 0 0;">
+        <strong>重点核实（官方 Worker 与官方插件实际触发情况）：</strong><br/>
+        • <strong>官方 Worker</strong>：全部 5 步直接使用原生 <code>deepseek_harness minimal</code> Worker（<code>DeepSeek-V4-Pro</code>）。<br/>
+        • <strong>官方插件实测</strong>：虽然 <code>546f020b</code> 在 <code>cordis.patch.yml</code> 挂入了 <strong>3 个官方压缩/计量包</strong>（<code>dsh-token-meter</code>、<code>dsh-compaction-tool-result-pruner</code>、<code>dsh-compaction-basic</code>），但全量核查 Train 20 + Test 30 共 50 题轨迹证实：<strong>压缩事件与 <code>max_tokens</code> 续写触发次数均为 0/50</strong>，全程未发生上下文回落；真正跨题生效的机制只有自写的脱离宿主 <code>daemon</code> 工具，而提示词中带有训练集单题补丁（如 <code>density/support/n</code>）。
+      </div>
+    </div>
+
+    <h3>3.5 跨框架演化的 4 条共性规律</h3>
+    <div class="callout good">
+      1. <strong>静态 System Prompt 是 KV Cache 生命线</strong>：WS Step 3 一把动态警告塞进系统提示词，Cache 立刻从 97.9% 掉到 79.9%；保持前缀静态（WS S2、MA S0、DSH S3）则全员稳居 <strong>97.8%–98.9%</strong>。<br/>
+      2. <strong>普适运行时控制 &gt; 未触发插件与训练集补丁</strong>：WS S2（精炼通用原则）与 MA S0（修末轮 DSML 恢复）均实现 Test 30 正向泛化；而 DSH <code>546f020b</code> 虽在 Train 20 涨至 85%，但 3 个压缩插件与 <code>max_tokens</code> 续写全程 0/50 触发且提示词含训练集单题补丁，放到 Test 30 上红利不足被波动抵消。<br/>
+      3. <strong>指南越短越通用，膨胀即回归</strong>：WS S0（30L 掉分）→ S1（15L 翻盘）、MA S4（74L 掉分）、DSH S4（12L 硬塞 <code>:wq</code> 掉分）反复验证了短而抽象的规则更耐泛化。<br/>
+      4. <strong>20 题 1-trial 选优噪声 + 提交前缺真实加载自检</strong>：单题 5pp 波动既会埋没好修补，也会放行过拟合训练集单题的候选；同时 DSH 写原生插件易踩私有 Schema 约束，建议在提交前跑真实 <code>app-boot</code> 加载自检。
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- CHAPTER 4: PROMOTED VERSIONS COMPARISON (6 GROUPS, 12-21 UPDATED)     -->
+  <!-- ===================================================================== -->
+  <section id="sec-promoted" class="section">
+    <div class="section-head">
+      <h2>四、晋级版横向对比（Train 20 + Test 30 全员官方 Key）</h2>
+      <span class="section-tag">4.1 训练 20 晋级与分歧归因 · 4.2 测试 30 终榜与模型数据 · 4.3 效率与翻转</span>
+    </div>
+
+    <h3>4.1 训练 20 题晋级版横向对比（起点均为 15/20）</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:155px">晋级版本</th>
+            <th class="num" style="width:115px">Train 20 成绩</th>
+            <th>正翻转赢基线（<code>+翻转</code>）</th>
+            <th>负翻转输基线（<code>-回退</code>）</th>
+            <th>仍未通过的题</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background:#eff6ff;">
+            <td><strong>WS 晋级</strong><br/><span class="cell-sub"><code>cf826c85</code> · S2</span></td>
+            <td class="num win"><strong>18/20 (90.0%)</strong><br/><span class="cell-sub">+3 题 (+15pp)</span></td>
+            <td><code>adaptive-rejection-sampler</code>、<code>large-scale-text-editing</code>、<code>protein-assembly</code>、<code>sanitize-git-repo</code>（+4）</td>
+            <td><code>winning-avg-corewars</code>（-1）</td>
+            <td><code>make-doom-for-mips</code>、<code>winning-avg-corewars</code></td>
+          </tr>
+          <tr style="background:#f0fdf4;">
+            <td><strong>DSH 晋级</strong><br/><span class="cell-sub"><code>546f020b</code> · S3</span></td>
+            <td class="num win"><strong>17/20 (85.0%)</strong><br/><span class="cell-sub">+2 题 (+10pp)</span></td>
+            <td><code>adaptive-rejection-sampler</code>、<code>hf-model-inference</code>、<code>query-optimize</code>（+3）</td>
+            <td><code>large-scale-text-editing</code>（-1）</td>
+            <td><code>large-scale-text-editing</code>、<code>make-doom-for-mips</code>、<code>winning-avg-corewars</code></td>
+          </tr>
+          <tr class="row-div">
+            <td><strong>MA 晋级</strong><br/><span class="cell-sub"><code>6b684617</code> · S0</span></td>
+            <td class="num"><strong>16/20 (80.0%)</strong><br/><span class="cell-sub">+1 题 (+5pp)</span></td>
+            <td><code>nginx-request-logging</code>、<code>protein-assembly</code>（+2）</td>
+            <td><code>gcode-to-text</code>（-1）</td>
+            <td><code>adaptive-rejection-sampler</code>、<code>gcode-to-text</code>、<code>make-doom-for-mips</code>、<code>winning-avg-corewars</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h4>4.1.1 训练 20 题晋级版 3 道分歧题 + 2 道公共全挂题具体原因（其余 15 题三家全过）</h4>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:155px">题目 &amp; 差异类型</th>
+            <th>WS 晋级 (<code>cf826c85</code> · 18/20)</th>
+            <th>MA 晋级 (<code>6b684617</code> · 16/20)</th>
+            <th>DSH 晋级 (<code>546f020b</code> · 17/20)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="row-div">
+            <td><code>adaptive-rejection-sampler</code><br/><span class="tag tag-div">分歧 · 2/3 过</span></td>
+            <td><span class="badge pass">PASS</span> <span class="badge pass">+翻转</span> 428s<br/>S2 补入“严格匹配 grader 函数名/参数序”原则后，接口与采样校验全过。</td>
+            <td><span class="badge fail">FAIL</span> 259s（异常退出）<br/>触发 <code>NonZeroAgentExitCodeError</code> 提前中止，核心模块文件未落盘致后续测试全报 <code>FileNotFoundError</code>。</td>
+            <td><span class="badge pass">PASS</span> <span class="badge pass">+翻转</span> 936s<br/>S3 删除 <code>reasoningEffort</code> 切换修复思考模式 API 报错 + 参数兼容规则，顺利通过。</td>
+          </tr>
+          <tr class="row-div">
+            <td><code>gcode-to-text</code><br/><span class="tag tag-div">分歧 · 2/3 过</span></td>
+            <td><span class="badge pass">PASS</span> 261s<br/>快速解析路径坐标还原文字，261s 稳过。</td>
+            <td><span class="badge fail">FAIL</span> <span class="badge fail">-回退</span> <span class="badge to">TO</span> 940s<br/>执行至 902s 撞超时强退，未产出 <code>/app/out.txt</code>（<code>FileNotFoundError</code>），相对基线负翻转。</td>
+            <td><span class="badge pass">PASS</span> 883s<br/>在 900s 线前完成路径解码与文本落盘，验证通过。</td>
+          </tr>
+          <tr class="row-div">
+            <td><code>large-scale-text-editing</code><br/><span class="tag tag-div">分歧 · 2/3 过</span></td>
+            <td><span class="badge pass">PASS</span> <span class="badge pass">+翻转</span> 714s<br/>修掉基线裸 <code>wq</code> 缺冒号细节坑，百万行宏输出与格式校验全过。</td>
+            <td><span class="badge pass">PASS</span> 462s<br/>规范使用 <code>:wq</code>，5/5 全过且三家最快。</td>
+            <td><span class="badge fail">FAIL</span> <span class="badge fail">-回退</span> 1026s<br/><strong>前 4 项功能/效率全过（百万行输出完全一致）</strong>，仅末项 <code>test_apply_macros_well_formed</code> 报错 <code>AssertionError: Missing :wq or :x</code>，相对基线负翻转。</td>
+          </tr>
+          <tr class="row-fail">
+            <td><code>make-doom-for-mips</code><br/><span class="tag tag-fail">全挂 · 0/3 过</span></td>
+            <td><span class="badge fail">FAIL</span> <span class="badge to">TO</span> 1004s<br/>撞超时上限，未生成 <code>/tmp/frame.bmp</code> 且 VM 执行超时。</td>
+            <td><span class="badge fail">FAIL</span> <span class="badge to">TO</span> 948s<br/>撞 900s 超时退出，<code>/tmp/frame.bmp</code> 文件损坏无法被 PIL 解析。</td>
+            <td><span class="badge fail">FAIL</span> <span class="badge to">TO</span> 928s<br/>最接近通关：<strong>已成功渲染出正确 <code>/tmp/frame.bmp</code>（2/3 项过）</strong>，仅 <code>test_vm_execution</code> 校验 stdout 缺 <code>I_InitGraphics: DOOM screen size...</code> 行判挂。</td>
+          </tr>
+          <tr class="row-fail">
+            <td><code>winning-avg-corewars</code><br/><span class="tag tag-fail">全挂 · 0/3 过</span></td>
+            <td><span class="badge fail">FAIL</span> <span class="badge fail">-回退</span> 2691s<br/>耗时极长沉迷离线调参，最终未写入 <code>/app/my_warrior.red</code>（<code>pmars</code> 报无法打开文件），相对基线负翻转。</td>
+            <td><span class="badge fail">FAIL</span> 785s<br/>唯一按时交卷，但对 <code>paper.red</code> 胜率 <strong>74%（差 1% 达 75% 线）</strong> 且对 <code>snake.red</code> 未达标。</td>
+            <td><span class="badge fail">FAIL</span> <span class="badge mt">MT</span> 1269s<br/>撞满 100 步上限，同样未落盘 <code>/app/my_warrior.red</code> 触发文件缺失报错。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h4>4.1.2 训练 20 题晋级版｜模型与工具运行数据对比（耗时 / Token / Cache / 吞吐 / 并行率 / 后台能力）</h4>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>晋级框架（快照）</th>
+            <th class="num">成绩</th>
+            <th class="num">执行耗时 (总墙钟)</th>
+            <th class="num">总输入 / 未命中</th>
+            <th class="num">总输出 (轮次)</th>
+            <th class="num">KV Cache</th>
+            <th class="num">模型吞吐 (LLM耗时)</th>
+            <th class="num">全工具同轮多发<br/><span class="cell-sub">多工具轮% (均工具)</span></th>
+            <th class="num">bash 并行<br/><span class="cell-sub">运行时机制 · 同轮多发</span></th>
+            <th class="num"><code>run_in_background</code><br/><span class="cell-sub">原生后台工具触发</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background:#eff6ff;">
+            <td><strong>WorkSwarm 晋级</strong> (<code>cf826c85</code> · S2)</td>
+            <td class="num win"><strong>18/20 (90.0%)</strong></td>
+            <td class="num">186.9m (总221.8m)</td>
+            <td class="num win"><strong>22.12M*</strong> / 0.47M*</td>
+            <td class="num">0.58M* (<strong>472* 轮</strong>)</td>
+            <td class="num">97.88%</td>
+            <td class="num">195.5 tok/s (49.7m)</td>
+            <td class="num win"><strong>13.2%</strong> (1.15)<br/><span class="cell-sub">60/455 轮</span></td>
+            <td class="num win"><strong>真并行 12.7%</strong><br/><span class="cell-sub">57/448 轮 (1.13)</span></td>
+            <td class="num"><strong>2 次</strong><br/><span class="cell-sub"><code>compile-compcert</code></span></td>
+          </tr>
+          <tr>
+            <td><strong>MiniAgent 晋级</strong> (<code>6b684617</code> · S0)</td>
+            <td class="num">16/20 (80.0%)</td>
+            <td class="num win"><strong>129.1m</strong> (总168.9m)</td>
+            <td class="num">22.97M* / <strong>0.45M*</strong></td>
+            <td class="num win"><strong>0.57M*</strong> (529* 轮)</td>
+            <td class="num">98.05%</td>
+            <td class="num win"><strong>266.6 tok/s</strong> (35.8m)</td>
+            <td class="num">11.1% (1.12)<br/><span class="cell-sub">57/512 轮</span></td>
+            <td class="num"><strong>0% 真并行</strong><br/><span class="cell-sub">同轮多发9.2% · 串行for</span></td>
+            <td class="num muted">不支持 (—)</td>
+          </tr>
+          <tr style="background:#f0fdf4;">
+            <td><strong>DSH 晋级</strong> (<code>546f020b</code> · S3)</td>
+            <td class="num">17/20 (85.0%)</td>
+            <td class="num">193.8m (总225.5m)</td>
+            <td class="num">45.82M / 0.49M</td>
+            <td class="num">0.97M (726 轮)</td>
+            <td class="num win"><strong>98.94%</strong></td>
+            <td class="num">263.1 tok/s (61.2m)</td>
+            <td class="num">10.7% (1.11)<br/><span class="cell-sub">76/709 轮</span></td>
+            <td class="num"><strong>0% 真并行</strong><br/><span class="cell-sub">同轮多发11.0% · 队列串行</span></td>
+            <td class="num"><strong>2 次 (自造 <code>daemon</code>)</strong><br/><span class="cell-sub"><code>hf</code> · <code>nginx</code></span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:12px;">注：WS S2 含 1 题、MA S0 含 2 题超时未落盘 Token 故标 <code>*</code>；DSH S3 虽无原生 <code>run_in_background</code>，但 Worker 演化出自造 <code>daemon</code> 工具并触发 2 次（救活 <code>hf-model-inference</code>）；bash 真并行仍仅 WS 具备（12.7%）。</p>
+
+    <h3>4.2 测试 30 题晋级版综合指标总表（全 6 组统一官方 Key）</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>评测组别</th>
+            <th class="num">训练20</th>
+            <th class="num">测试30<br/><span class="cell-sub">(统一官方Key)</span></th>
+            <th class="num">相对基线 Δ</th>
+            <th class="num">总墙钟 (均s)</th>
+            <th class="num">总输入</th>
+            <th class="num">未命中输入</th>
+            <th class="num">Cache%</th>
+            <th class="num">总输出</th>
+            <th class="num">总轮次</th>
+            <th>异常 (TO/MT/ERR)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>WS 基线 (<code>586f7a75</code>)</td>
+            <td class="num">75.0%</td>
+            <td class="num">22/30 (73.3%)</td>
+            <td class="num muted">—</td>
+            <td class="num">220.5m (441s)</td>
+            <td class="num">44.50M</td>
+            <td class="num">1.20M</td>
+            <td class="num">97.31%</td>
+            <td class="num">1.42M</td>
+            <td class="num">811</td>
+            <td>TO 2 · MT 2 · ERR 0</td>
+          </tr>
+          <tr style="background:#eff6ff;">
+            <td><strong>WS 晋级 (<code>cf826c85</code>)</strong><br/><span class="cell-sub"><code>workswarm minimal</code> · S2</span></td>
+            <td class="num win"><strong>90.0%</strong></td>
+            <td class="num win"><strong>24/30 (80.0%)</strong></td>
+            <td class="num win"><strong>+6.7pp (+4/-2)</strong></td>
+            <td class="num win"><strong>192.0m (384s)</strong><br/><span class="cell-sub">-12.9% 最快</span></td>
+            <td class="num win"><strong>38.91M</strong><br/><span class="cell-sub">-12.6% 最低</span></td>
+            <td class="num">0.84M<br/><span class="cell-sub">-29.6%</span></td>
+            <td class="num"><strong>97.83%</strong><br/><span class="cell-sub">+0.52pp</span></td>
+            <td class="num win"><strong>1.02M</strong><br/><span class="cell-sub">-28.2%</span></td>
+            <td class="num win"><strong>790</strong></td>
+            <td><span class="badge pass">TO 0</span> · MT 2(1过) · ERR 0</td>
+          </tr>
+          <tr>
+            <td>MA 基线 (<code>ef1a5896</code>)</td>
+            <td class="num">75.0%</td>
+            <td class="num">22/30 (73.3%)</td>
+            <td class="num muted">—</td>
+            <td class="num">230.6m (461s)</td>
+            <td class="num">47.52M*</td>
+            <td class="num">1.08M*</td>
+            <td class="num">97.73%</td>
+            <td class="num">1.11M*</td>
+            <td class="num">984*</td>
+            <td>TO 2(0tok) · MT 2(1过)</td>
+          </tr>
+          <tr class="row-div">
+            <td><strong>MA 晋级 (<code>6b684617</code>)</strong><br/><span class="cell-sub"><code>miniagent</code> · S0</span></td>
+            <td class="num">80.0%</td>
+            <td class="num win"><strong>23/30 (76.7%)</strong></td>
+            <td class="num win"><strong>+3.3pp (+2/-1)</strong></td>
+            <td class="num">202.2m (404s)<br/><span class="cell-sub">-12.3%</span></td>
+            <td class="num">42.96M*<br/><span class="cell-sub">-9.6%</span></td>
+            <td class="num">0.85M*<br/><span class="cell-sub">-21.2%</span></td>
+            <td class="num">98.02%</td>
+            <td class="num">1.14M*</td>
+            <td class="num">920*</td>
+            <td>TO 2(0tok) · MT 2 · ERR 1</td>
+          </tr>
+          <tr>
+            <td>DSH 基线 (<code>7814c437</code>)</td>
+            <td class="num">75.0%</td>
+            <td class="num">22/30 (73.3%)</td>
+            <td class="num muted">—</td>
+            <td class="num">346.6m (693s)</td>
+            <td class="num">82.27M</td>
+            <td class="num">1.13M</td>
+            <td class="num"><strong>98.63%</strong></td>
+            <td class="num">1.69M</td>
+            <td class="num">1,180</td>
+            <td>TO 5 · MT 3(1过) · ERR 0</td>
+          </tr>
+          <tr style="background:#f0fdf4;">
+            <td><strong>DSH 晋级 (<code>546f020b</code>)</strong><br/><span class="cell-sub"><code>dsh minimal</code> · S3</span></td>
+            <td class="num">85.0%</td>
+            <td class="num"><strong style="color:#b45309">21/30 (70.0%)</strong></td>
+            <td class="num"><strong style="color:#b45309">-3.3pp (+2/-3)</strong></td>
+            <td class="num">339.9m (680s)<br/><span class="cell-sub">-1.9%</span></td>
+            <td class="num">55.23M<br/><span class="cell-sub">-32.9%</span></td>
+            <td class="num win"><strong>0.83M</strong><br/><span class="cell-sub">-26.5% 最低</span></td>
+            <td class="num win"><strong>98.50%</strong><br/><span class="cell-sub">最高</span></td>
+            <td class="num">1.23M<br/><span class="cell-sub">-27.2%</span></td>
+            <td class="num">1,062<br/><span class="cell-sub">-10.0%</span></td>
+            <td>TO 1 · MT 4(0过) · ERR 0</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:12px;">注：DSH 两组（<code>7814c437</code> / <code>546f020b</code>）全部 60 场均为 2026-12-21/22 官方 <code>deepseek-flash</code> Key 一次完整跑完（0 基础设施失败）；MA 含 2 题旧配置超时未落盘 Token 故标 <code>*</code>。</p>
+
+    <h4>4.2.1 测试 30 题晋级版｜模型与工具运行数据对比（耗时 / Token / Cache / 吞吐 / 并行率 / 后台能力）</h4>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>晋级框架（快照）</th>
+            <th class="num">成绩</th>
+            <th class="num">执行耗时 (总墙钟)</th>
+            <th class="num">总输入 / 未命中</th>
+            <th class="num">总输出 (轮次)</th>
+            <th class="num">KV Cache</th>
+            <th class="num">模型吞吐 (LLM耗时)</th>
+            <th class="num">全工具同轮多发<br/><span class="cell-sub">多工具轮% (均工具)</span></th>
+            <th class="num">bash 并行<br/><span class="cell-sub">运行时机制 · 同轮多发</span></th>
+            <th class="num"><code>run_in_background</code><br/><span class="cell-sub">原生后台工具触发</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background:#eff6ff;">
+            <td><strong>WorkSwarm 晋级</strong> (<code>cf826c85</code> · S2)</td>
+            <td class="num win"><strong>24/30 (80.0%)</strong></td>
+            <td class="num win"><strong>192.0m</strong> (总214.1m)</td>
+            <td class="num win"><strong>38.91M</strong> / 0.84M</td>
+            <td class="num win"><strong>1.02M</strong> (790 轮)</td>
+            <td class="num">97.83%</td>
+            <td class="num">244.5 tok/s (67.3m)</td>
+            <td class="num">11.1% (<strong>1.13</strong>)<br/><span class="cell-sub">85/765 轮</span></td>
+            <td class="num win"><strong>真并行 10.6%</strong><br/><span class="cell-sub">78/736 轮 (1.12)</span></td>
+            <td class="num"><strong>0 次</strong><br/><span class="cell-sub">支持但未触发</span></td>
+          </tr>
+          <tr>
+            <td><strong>MiniAgent 晋级</strong> (<code>6b684617</code> · S0)</td>
+            <td class="num">23/30 (76.7%)</td>
+            <td class="num">202.2m (总252.6m)</td>
+            <td class="num">42.96M* / 0.85M*</td>
+            <td class="num">1.14M* (920* 轮)</td>
+            <td class="num">98.02%</td>
+            <td class="num win"><strong>275.6 tok/s</strong> (68.7m)</td>
+            <td class="num win"><strong>11.6%</strong> (1.12)<br/><span class="cell-sub">104/893 轮</span></td>
+            <td class="num"><strong>0% 真并行</strong><br/><span class="cell-sub">同轮多发10.4% · 串行for</span></td>
+            <td class="num muted">不支持 (—)</td>
+          </tr>
+          <tr style="background:#f0fdf4;">
+            <td><strong>DSH 晋级</strong> (<code>546f020b</code> · S3)</td>
+            <td class="num">21/30 (70.0%)</td>
+            <td class="num">313.4m (总339.9m)</td>
+            <td class="num">55.23M / <strong>0.83M</strong></td>
+            <td class="num">1.23M (1,062 轮)</td>
+            <td class="num win"><strong>98.50%</strong></td>
+            <td class="num">270.1 tok/s (76.2m)</td>
+            <td class="num">6.4% (1.07)<br/><span class="cell-sub">66/1,037 轮</span></td>
+            <td class="num"><strong>0% 真并行</strong><br/><span class="cell-sub">同轮多发6.5% · 队列串行</span></td>
+            <td class="num"><strong>6 次 (自造 <code>daemon</code>)</strong><br/><span class="cell-sub">4 题 · 救活 <code>pypi</code></span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:12px;">注：三家 LLM 纯推理耗时接近（67.3m / 68.7m / 76.2m），WS 凭唯一真并发 <code>bash</code>（10.6% 轮次并行）把执行耗时压到最低（192.0m）；MA 与 DSH 虽也有 10.4% / 6.5% 同轮多发 <code>shell/bash</code>，但运行时全部排队串行执行。后台能力方面，WS 的 <code>run_in_background</code> 在 Test 30 触发 0 次，DSH 晋级版则靠自造顶层 <code>daemon</code> 工具触发 6 次（4 题）直接救活 <code>pypi-server</code>。</p>
+
+    <h3>4.3 严格同题效率横比：19 题三家晋级版共同通过子集</h3>
+    <div class="agree-strip">
+      <div class="mini-stat">
+        <div class="lbl">三家晋级版共过</div>
+        <div class="val" style="color:#166534">19 / 30 题</div>
+        <div class="desc">0 超时 · 0 缺失严格横比</div>
+      </div>
+      <div class="mini-stat">
+        <div class="lbl">三家存在分歧</div>
+        <div class="val" style="color:#92400e">8 / 30 题</div>
+        <div class="desc">决定排名的核心战区</div>
+      </div>
+      <div class="mini-stat">
+        <div class="lbl">三家全部失败</div>
+        <div class="val" style="color:#991b1b">3 / 30 题</div>
+        <div class="desc">sam / video / filter-js</div>
+      </div>
+      <div class="mini-stat">
+        <div class="lbl">相对基线净增</div>
+        <div class="val" style="color:#1d4ed8">WS +2 · MA +1 · DSH -1</div>
+        <div class="desc">WS +6.7pp · MA +3.3pp · DSH -3.3pp</div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">19 题共过｜均耗时（秒/题，越低越快）</div>
+        <div class="bar-row"><span><strong>WS 晋级</strong></span><div class="bar-track"><div class="bar-fill c-ws" style="width:59.0%"></div></div><span class="bar-val win">220.5s</span></div>
+        <div class="bar-row"><span>MA 晋级</span><div class="bar-track"><div class="bar-fill c-ma" style="width:90.3%"></div></div><span class="bar-val">337.2s</span></div>
+        <div class="bar-row"><span>DSH 晋级</span><div class="bar-track"><div class="bar-fill c-dsh" style="width:100.0%"></div></div><span class="bar-val">373.6s</span></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">19 题共过｜总输入 Token（越低越省）</div>
+        <div class="bar-row"><span><strong>WS 晋级</strong></span><div class="bar-track"><div class="bar-fill c-ws" style="width:43.2%"></div></div><span class="bar-val win">8.80M</span></div>
+        <div class="bar-row"><span>DSH 晋级</span><div class="bar-track"><div class="bar-fill c-dsh" style="width:57.3%"></div></div><span class="bar-val">11.67M</span></div>
+        <div class="bar-row"><span>MA 晋级</span><div class="bar-track"><div class="bar-fill c-ma" style="width:100.0%"></div></div><span class="bar-val">20.35M</span></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">19 题共过｜均模型轮次（calls/题，越少越干脆）</div>
+        <div class="bar-row"><span><strong>WS 晋级</strong></span><div class="bar-track"><div class="bar-fill c-ws" style="width:59.5%"></div></div><span class="bar-val win">17.8 轮</span></div>
+        <div class="bar-row"><span>DSH 晋级</span><div class="bar-track"><div class="bar-fill c-dsh" style="width:75.3%"></div></div><span class="bar-val">22.5 轮</span></div>
+        <div class="bar-row"><span>MA 晋级</span><div class="bar-track"><div class="bar-fill c-ma" style="width:100.0%"></div></div><span class="bar-val">29.9 轮</span></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">全 30 题｜未命中缓存输入 Token（实际计费，越低越省）</div>
+        <div class="bar-row"><span><strong>DSH 晋级</strong></span><div class="bar-track"><div class="bar-fill c-dsh" style="width:97.6%"></div></div><span class="bar-val win">0.83M</span></div>
+        <div class="bar-row"><span>WS 晋级</span><div class="bar-track"><div class="bar-fill c-ws" style="width:98.8%"></div></div><span class="bar-val">0.84M</span></div>
+        <div class="bar-row"><span>MA 晋级</span><div class="bar-track"><div class="bar-fill c-ma" style="width:100.0%"></div></div><span class="bar-val">0.85M</span></div>
+      </div>
+    </div>
+
+    <div class="callout">
+      <strong>为什么 DSH 在 19 题共过上输入仅 11.67M（比 MA 的 20.35M 省 43%），全 30 题总输入却高达 55.23M？</strong><br/>
+      • <strong>常规题效率显著收敛，但 WS 依然全面领先</strong>：在 19 题共过上，WS 保持全面第一（220.5s / 17.8 轮 / 8.80M），DSH 晋级版则将轮次压到 22.5 轮 / 11.67M（比自身基线大幅瘦身）。<br/>
+      • <strong>缺少墙钟止损钩子导致 4 道满步题吞噬六成 Token</strong>：由于 <code>546f020b</code> 未配置时间止损机制，且挂入的 <code>dsh-compaction-basic</code> 在全 30 题触发 <strong>0 次</strong>，光 4 道撞满 100 步的失败题（<code>make-mips-interpreter</code> 12.73M、<code>sam-cell-seg</code> 9.94M、<code>extract-moves-from-video</code> 5.54M、<code>install-windows-3.11</code> 5.39M）就消耗了 <strong>33.60M（占全 30 题 60.8%）</strong>。
+    </div>
+
+    <h3>4.4 胜负翻转归因与 8 道晋级分歧题</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:145px">晋级版本</th>
+            <th style="width:125px">净变化 (官方Key)</th>
+            <th>正翻转赢基线（<code>+翻转</code>）</th>
+            <th>负翻转输基线（<code>-回退</code>）</th>
+            <th>核心归因</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background:#eff6ff;">
+            <td><strong>WS 晋级</strong><br/><span class="cell-sub"><code>cf826c85</code> · S2</span></td>
+            <td class="win"><strong>+2 题 (+6.7pp)</strong></td>
+            <td><code>db-wal-recovery</code>、<code>feal-linear-cryptanalysis</code>、<code>raman-fitting</code>、<code>caffe-cifar-10</code>（+4）</td>
+            <td><code>sparql-university</code>、<code>mteb-retrieve</code>（-2）</td>
+            <td>纯静态精简指南攻克 4 道高难度题（含 <code>run4</code> 1215s <code>6/6</code> 跑通 <code>caffe</code>），输出降 28%、效率断层第一，<strong>24/30 独占榜首</strong>。</td>
+          </tr>
+          <tr class="row-div">
+            <td><strong>MA 晋级</strong><br/><span class="cell-sub"><code>6b684617</code> · S0</span></td>
+            <td class="win"><strong>+1 题 (+3.3pp)</strong></td>
+            <td><code>mteb-retrieve</code>、<code>raman-fitting</code>（+2）</td>
+            <td><code>make-mips-interpreter</code>（-1，101c 满步）</td>
+            <td>Step 0 修末轮 DSML 恢复 + 填补 33L Skill 稳健提分，总分 <strong>23/30</strong> 稳居第二。</td>
+          </tr>
+          <tr style="background:#fff7ed;">
+            <td><strong>DSH 晋级</strong><br/><span class="cell-sub"><code>546f020b</code> · S3</span></td>
+            <td><strong style="color:#b45309">-1 题 (-3.3pp)</strong></td>
+            <td><code>pypi-server</code>（<code>daemon</code> 保活）、<code>overfull-hbox</code>（20c 速通）（+2）</td>
+            <td><code>db-wal-recovery</code>（未备份先开 <code>sqlite3</code> 删 WAL）、<code>make-mips-interpreter</code>（100c 擦边缺 stdout 行）、<code>mteb-retrieve</code>（28c 编码选错）（-3）</td>
+            <td>3 个官方压缩插件与 <code>max_tokens</code> 续写均 <strong>0/50 触发</strong>，部分规则过拟合 Train 20（如 <code>density/support/n</code>）；真正跨题泛化的薄增量（<code>daemon</code>）被 3 道个体操作/满步边界失误盖过。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout warn">
+      <strong>晋级版 8 道分歧题格局 &amp; 3 道全挂硬骨头（R1 单遍参考）：</strong><br/>
+      • <strong>8 道分歧题</strong>：<code>caffe-cifar-10</code>（仅 WS <code>run4</code> 1215s 6/6 通过，MA/DSH 均 20m 超时）、<code>install-windows-3.11</code>（仅 WS 凭多模态看图过）、<code>make-mips-interpreter</code>（仅 WS 过，MA/DSH 均撞满 100 步负翻转）、<code>dna-insert</code>（仅 DSH 过，WS/MA 卡 Tm 差 &gt;5°C）、<code>mteb-retrieve</code>（仅 MA 正翻转过，WS/DSH 均负翻转）、<code>db-wal-recovery</code>（WS/MA 过，DSH 误开 <code>sqlite3</code> 删 WAL 负翻转）、<code>raman-fitting</code>（WS/MA 双正翻转，DSH 失败）、<code>sparql-university</code>（MA/DSH 过，WS 负翻转）。<br/>
+      • <strong>3 道公共全挂题</strong>：① <code>sam-cell-seg</code>（WS 判 tuple、MA 第 10 轮断流、DSH 满步 100c 烧 9.94M）；② <code>extract-moves-from-video</code>（WS/DSH 均满步 100c、MA 超时）；③ <code>filter-js-from-html</code>（三家均挡 XSS 但误改干净 HTML）。
+    </div>
+
+    <h3>4.5 晋级版 3 遍复测方差与稳定性分析（2026-12-22/23 官方 Key · 5 并发 · n=3）</h3>
+    <p>为评估 Held-Out Test 30 的随机采样波动，我们在统一官方 <code>deepseek-flash</code> Key、V3 离线镜像（<code>--agent-prepared</code>）与 5 并发条件下，对三组晋级版（<code>cf826c85</code> / <code>6b684617</code> / <code>546f020b</code>）交替各补跑 2 遍（<code>R2</code> <code>seed=102</code>、<code>R3</code> <code>seed=103</code>，共 6 轮 / 180 个容器，总耗时 <code>8h 06m</code>，全程 0 次 API 429/5xx 报错），与 R1 合并统计 <strong>n=3 均值、波动范围与标准差</strong>。</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>框架（晋级版）</th>
+            <th class="num">Run 1（已有）</th>
+            <th class="num">Run 2（新跑 · 5并发）</th>
+            <th class="num">Run 3（新跑 · 5并发）</th>
+            <th class="num">3 遍均值</th>
+            <th class="num">波动范围 (Min–Max)</th>
+            <th class="num">标准差 (SD)</th>
+            <th class="num">仅新跑 R2+R3 均值</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background:#eff6ff;">
+            <td><strong>WorkSwarm 晋级</strong> (<code>cf826c85</code>)</td>
+            <td class="num"><strong>24/30</strong> (80.0%)</td>
+            <td class="num"><strong>21/30</strong> (70.0%)*</td>
+            <td class="num"><strong>21/30</strong> (70.0%)</td>
+            <td class="num win"><strong>22.00/30 (73.3%)</strong></td>
+            <td class="num win"><strong>21–24/30</strong> (70.0%–80.0%)</td>
+            <td class="num">±1.73 题 (±5.8pp)</td>
+            <td class="num">21.0/30 (70.0%)</td>
+          </tr>
+          <tr>
+            <td><strong>MiniAgent 晋级</strong> (<code>6b684617</code>)</td>
+            <td class="num"><strong>23/30</strong> (76.7%)</td>
+            <td class="num"><strong>21/30</strong> (70.0%)</td>
+            <td class="num"><strong>19/30</strong> (63.3%)</td>
+            <td class="num"><strong>21.00/30 (70.0%)</strong></td>
+            <td class="num">19–23/30 (63.3%–76.7%)</td>
+            <td class="num">±2.00 题 (±6.7pp)</td>
+            <td class="num">20.0/30 (66.7%)</td>
+          </tr>
+          <tr style="background:#f0fdf4;">
+            <td><strong>DSH 晋级</strong> (<code>546f020b</code>)</td>
+            <td class="num"><strong>21/30</strong> (70.0%)</td>
+            <td class="num"><strong>23/30</strong> (76.7%)</td>
+            <td class="num"><strong>19/30</strong> (63.3%)</td>
+            <td class="num"><strong>21.00/30 (70.0%)</strong></td>
+            <td class="num">19–23/30 (63.3%–76.7%)</td>
+            <td class="num">±2.00 题 (±6.7pp)</td>
+            <td class="num">21.0/30 (70.0%)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:12px;">* 注：WS R2 中 <code>git-multibranch</code> 出现 1 次偶发 <code>WorkSwarm case host startup timed out after 90s</code>（R1/R3 均稳过），若剔除该基础设施启动超时，WS R2 实质约 22/30，3 遍均值为 <strong>22.33/30 (74.4%)</strong>。</p>
+
+    <h4>4.5.1 三组晋级版 9 场明细（单轮执行耗时 / Token / Cache / 异常）</h4>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>框架（晋级版）</th>
+            <th class="num">轮次</th>
+            <th class="num">得分</th>
+            <th class="num">批次墙钟 (5并发)</th>
+            <th class="num">累计执行耗时</th>
+            <th class="num">总输入 / 未命中</th>
+            <th class="num">总输出 (轮次)</th>
+            <th class="num">KV Cache</th>
+            <th>异常 (TO / MT / ERR)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td rowspan="3"><strong>WorkSwarm</strong><br/><span class="cell-sub"><code>cf826c85</code></span></td>
+            <td class="num">R1</td>
+            <td class="num win"><strong>24/30</strong> (80.0%)</td>
+            <td class="num muted">已有 R1</td>
+            <td class="num">192.0m</td>
+            <td class="num">38.91M / 0.84M</td>
+            <td class="num">1.02M (790 轮)</td>
+            <td class="num">97.83%</td>
+            <td>TO 0 · MT 2(1过) · ERR 0</td>
+          </tr>
+          <tr>
+            <td class="num">R2</td>
+            <td class="num">21/30 (70.0%)</td>
+            <td class="num">87.8m</td>
+            <td class="num">258.8m</td>
+            <td class="num">45.00M / 0.90M</td>
+            <td class="num">1.07M (868 轮)</td>
+            <td class="num">98.00%</td>
+            <td>TO 2 · MT 1 · ERR 2 (启动/验证超时各1)</td>
+          </tr>
+          <tr style="background:#eff6ff;">
+            <td class="num">R3</td>
+            <td class="num">21/30 (70.0%)</td>
+            <td class="num win">73.6m</td>
+            <td class="num">225.6m</td>
+            <td class="num">40.20M / 0.84M</td>
+            <td class="num">0.92M (817 轮)</td>
+            <td class="num">97.92%</td>
+            <td>TO 4 · MT 2 · ERR 0</td>
+          </tr>
+          <tr>
+            <td rowspan="3"><strong>MiniAgent</strong><br/><span class="cell-sub"><code>6b684617</code></span></td>
+            <td class="num">R1</td>
+            <td class="num win"><strong>23/30</strong> (76.7%)</td>
+            <td class="num muted">已有 R1</td>
+            <td class="num">202.2m</td>
+            <td class="num">42.96M* / 0.85M*</td>
+            <td class="num">1.14M* (920* 轮)</td>
+            <td class="num">98.02%</td>
+            <td>TO 2(0tok) · MT 2 · ERR 1</td>
+          </tr>
+          <tr>
+            <td class="num">R2</td>
+            <td class="num">21/30 (70.0%)</td>
+            <td class="num win">61.6m</td>
+            <td class="num">248.0m</td>
+            <td class="num">47.53M* / 0.93M*</td>
+            <td class="num">1.10M* (966* 轮)</td>
+            <td class="num">98.03%</td>
+            <td>TO 2(0tok) · MT 2 · ERR 0</td>
+          </tr>
+          <tr>
+            <td class="num">R3</td>
+            <td class="num">19/30 (63.3%)</td>
+            <td class="num">66.3m</td>
+            <td class="num">251.5m</td>
+            <td class="num">36.10M* / 0.69M*</td>
+            <td class="num">0.84M* (825* 轮)</td>
+            <td class="num">98.09%</td>
+            <td>TO 5(0tok) · MT 2 · ERR 0</td>
+          </tr>
+          <tr>
+            <td rowspan="3"><strong>DSH</strong><br/><span class="cell-sub"><code>546f020b</code></span></td>
+            <td class="num">R1</td>
+            <td class="num">21/30 (70.0%)</td>
+            <td class="num">~100m</td>
+            <td class="num">313.4m</td>
+            <td class="num">55.23M / 0.83M</td>
+            <td class="num">1.23M (1,062 轮)</td>
+            <td class="num">98.50%</td>
+            <td>TO 1 · MT 4 · ERR 0</td>
+          </tr>
+          <tr style="background:#f0fdf4;">
+            <td class="num">R2</td>
+            <td class="num win"><strong>23/30</strong> (76.7%)</td>
+            <td class="num">109.9m</td>
+            <td class="num">327.6m</td>
+            <td class="num">61.50M / 1.06M</td>
+            <td class="num">1.23M (1,119 轮)</td>
+            <td class="num">98.28%</td>
+            <td>TO 1 · MT 1 · ERR 0</td>
+          </tr>
+          <tr>
+            <td class="num">R3</td>
+            <td class="num">19/30 (63.3%)</td>
+            <td class="num">86.8m</td>
+            <td class="num">309.1m</td>
+            <td class="num">56.85M / <strong>0.75M</strong></td>
+            <td class="num">1.24M (1,018 轮)</td>
+            <td class="num win"><strong>98.68%</strong></td>
+            <td>TO 4 · MT 3 · ERR 0</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:12px;">注：MA 配置 <code>preserve_timeout_trajectory: false</code>，超时题 Token 未计入故标 <code>*</code>；WS R2 批次墙钟 87.8m 含首次构建 Test 30 叠加缓存层，全缓存命中后的 R3 降至 73.6m。</p>
+
+    <div class="agree-strip">
+      <div class="mini-stat">
+        <div class="lbl">三家 9/9 全稳过</div>
+        <div class="val" style="color:#166534">14 / 30 题</div>
+        <div class="desc">3 框架 × 3 遍 100% 稳定通过</div>
+      </div>
+      <div class="mini-stat">
+        <div class="lbl">存在波动的题目</div>
+        <div class="val" style="color:#92400e">13 / 30 题</div>
+        <div class="desc">至少 1 个框架发生过/挂翻转</div>
+      </div>
+      <div class="mini-stat">
+        <div class="lbl">三家 0/9 全稳挂</div>
+        <div class="val" style="color:#991b1b">3 / 30 题</div>
+        <div class="desc">sam / video / filter-js</div>
+      </div>
+      <div class="mini-stat">
+        <div class="lbl">单框架波动题数</div>
+        <div class="val" style="color:#1d4ed8">WS 8 · MA 4 · DSH 10</div>
+        <div class="desc">单轮极差 3–4 题（SD 1.7–2.0 题）</div>
+      </div>
+    </div>
+
+    <div class="callout warn">
+      <strong>3 遍方差实验的 3 个关键结论：</strong><br/>
+      1. <strong>单轮 ±1–2 题完全落在随机波动区间</strong>：同一 Harness 连续跑 3 遍的极差即达 <strong>3–4 题（10.0–13.3pp）</strong>（DSH <code>21→23→19</code>、MA <code>23→21→19</code>、WS <code>24→21→21</code>），仅靠单遍 Test 30 判定 <code>23</code> vs <code>21</code> 极易被采样噪声误导。<br/>
+      2. <strong>3 遍均值下 WS 仍以 +1.0 题保持第一且下限最稳，MA 与 DSH 完全打平</strong>：WS 3 遍均值 <strong>22.00/30</strong>（从未跌破 21/30，剔除 R2 1 次启动超时为 22.33/30）；MA 与 DSH 同为 <strong>21.00/30</strong>、范围同为 <code>19–23/30</code>、SD 同为 <code>±2.00 题</code>。<br/>
+      3. <strong>5 并发对 CPU 敏感题（尤其 <code>caffe-cifar-10</code>）影响显著</strong>：6 轮 5 并发新跑中 <code>caffe-cifar-10</code> 全员 <strong>0/6</strong> 撞 20 分钟超时（WS 仅在 R1 串行单跑补测过 1 次），而 <code>raman-fitting</code>、<code>qemu-startup</code>、<code>overfull-hbox</code> 在 750s–900s 边界上也较容易随并发负载出现超时波动。
+    </div>
+
+    <details class="appendix-details">
+      <summary><span>展开查看｜3 组晋级版 3 遍逐题稳定性矩阵（30 题 × 9 场 · 标出 13 道波动题）</span><span class="summary-hint">30 题 · R1/R2/R3 逐次序列 · 点击展开</span></summary>
+      <div style="margin-top:10px;" class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:225px">题目（30 题）</th>
+              <th class="num">WorkSwarm (<code>cf826c85</code>)</th>
+              <th class="num">MiniAgent (<code>6b684617</code>)</th>
+              <th class="num">DSH (<code>546f020b</code>)</th>
+              <th>稳定性分类</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>regex-log</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr class="row-div"><td><code>sparql-university</code></td><td class="num"><strong>2/3</strong> (<code>✗✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-div">波动（仅 WS R1 失手）</span></td></tr>
+            <tr class="row-fail"><td><code>sam-cell-seg</code></td><td class="num">0/3 (<code>✗✗✗</code>)</td><td class="num">0/3 (<code>✗✗✗</code>)</td><td class="num">0/3 (<code>✗✗✗</code>)</td><td><span class="tag tag-fail">0/9 全稳挂</span></td></tr>
+            <tr class="row-div"><td><code>mteb-retrieve</code></td><td class="num">0/3 (<code>✗✗✗</code>)</td><td class="num"><strong>1/3</strong> (<code>✓✗✗</code>)</td><td class="num"><strong>1/3</strong> (<code>✗✓✗</code>)</td><td><span class="tag tag-div">高频波动（编码排序歧义）</span></td></tr>
+            <tr><td><code>rstan-to-pystan</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr class="row-div"><td><code>overfull-hbox</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num"><strong>2/3</strong> (<code>✓✓✗</code>)</td><td class="num"><strong>2/3</strong> (<code>✓✓✗</code>)</td><td><span class="tag tag-div">波动（MA/DSH R3 撞 750s 超时）</span></td></tr>
+            <tr><td><code>custom-memory-heap-crash</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr class="row-fail"><td><code>extract-moves-from-video</code></td><td class="num">0/3 (<code>✗✗✗</code>)</td><td class="num">0/3 (<code>✗✗✗</code>)</td><td class="num">0/3 (<code>✗✗✗</code>)</td><td><span class="tag tag-fail">0/9 全稳挂</span></td></tr>
+            <tr class="row-div"><td><code>db-wal-recovery</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num"><strong>1/3</strong> (<code>✗✗✓</code>)</td><td><span class="tag tag-div">波动（WS/MA 稳过，DSH 仅 R3 过）</span></td></tr>
+            <tr><td><code>chess-best-move</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr class="row-div"><td><code>caffe-cifar-10</code> <span class="badge v3">V3</span></td><td class="num"><strong>1/3</strong> (<code>✓✗✗</code>)</td><td class="num">0/3 (<code>✗✗✗</code>)</td><td class="num">0/3 (<code>✗✗✗</code>)</td><td><span class="tag tag-div">并发敏感（仅 WS R1 串行过，5并发 0/6）</span></td></tr>
+            <tr><td><code>feal-linear-cryptanalysis</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr class="row-div"><td><code>pytorch-model-recovery</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num"><strong>2/3</strong> (<code>✓✓✗</code>)</td><td><span class="tag tag-div">波动（仅 DSH R3 撞 900s 超时）</span></td></tr>
+            <tr><td><code>bn-fit-modify</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr class="row-div"><td><code>raman-fitting</code></td><td class="num"><strong>1/3</strong> (<code>✓✗✗</code>)</td><td class="num"><strong>2/3</strong> (<code>✓✓✗</code>)</td><td class="num"><strong>1/3</strong> (<code>✗✓✗</code>)</td><td><span class="tag tag-div">跨框架高频波动（拟合收敛/超时）</span></td></tr>
+            <tr class="row-div"><td><code>dna-insert</code></td><td class="num"><strong>1/3</strong> (<code>✗✗✓</code>)</td><td class="num">0/3 (<code>✗✗✗</code>)</td><td class="num"><strong>2/3</strong> (<code>✓✗✓</code>)</td><td><span class="tag tag-div">波动（DSH 2/3 领先，WS R3 突破）</span></td></tr>
+            <tr><td><code>password-recovery</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr class="row-fail"><td><code>filter-js-from-html</code></td><td class="num">0/3 (<code>✗✗✗</code>)</td><td class="num">0/3 (<code>✗✗✗</code>)</td><td class="num">0/3 (<code>✗✗✗</code>)</td><td><span class="tag tag-fail">0/9 全稳挂</span></td></tr>
+            <tr><td><code>openssl-selfsigned-cert</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr><td><code>fix-git</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr class="row-div"><td><code>make-mips-interpreter</code></td><td class="num"><strong>1/3</strong> (<code>✓✗✗</code>)</td><td class="num">0/3 (<code>✗✗✗</code>)</td><td class="num"><strong>1/3</strong> (<code>✗✓✗</code>)</td><td><span class="tag tag-div">高频波动（100 步满步边界题）</span></td></tr>
+            <tr><td><code>circuit-fibsqrt</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr class="row-div"><td><code>cancel-async-tasks</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num"><strong>2/3</strong> (<code>✓✗✓</code>)</td><td><span class="tag tag-div">波动（仅 DSH R2 失手）</span></td></tr>
+            <tr><td><code>path-tracing-reverse</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr><td><code>pypi-server</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr><td><code>headless-terminal</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr><td><code>build-pov-ray</code></td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-pass">9/9 全稳过</span></td></tr>
+            <tr class="row-div"><td><code>install-windows-3.11</code></td><td class="num"><strong>2/3</strong> (<code>✓✓✗</code>)</td><td class="num">0/3 (<code>✗✗✗</code>)</td><td class="num"><strong>1/3</strong> (<code>✗✓✗</code>)</td><td><span class="tag tag-div">波动（WS 看图 2/3 领先，DSH R2 突破）</span></td></tr>
+            <tr class="row-div"><td><code>qemu-startup</code> <span class="badge v3">V3</span></td><td class="num"><strong>2/3</strong> (<code>✓✓✗</code>)</td><td class="num"><strong>1/3</strong> (<code>✓✗✗</code>)</td><td class="num"><strong>2/3</strong> (<code>✓✓✗</code>)</td><td><span class="tag tag-div">跨框架高频波动（R3 全员撞 900s 超时）</span></td></tr>
+            <tr class="row-div"><td><code>git-multibranch</code> <span class="badge v3">V3</span></td><td class="num"><strong>2/3</strong> (<code>✓✗✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td class="num">3/3 (<code>✓✓✓</code>)</td><td><span class="tag tag-div">仅 WS R2 启动超时（其余 8/8 全过）</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <details class="appendix-details">
+      <summary><span>展开查看｜三框架晋级版 30 题完整逐题矩阵（100% 统一官方 Key · 截至 2026-12-22）</span><span class="summary-hint">30 题 × 3 晋级版 · 点击展开</span></summary>
+      <div style="margin-top:10px;" class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:205px">题目（30 题）</th>
+              <th style="width:140px">WS 晋级 (<code>cf826c85</code>)</th>
+              <th style="width:140px">MA 晋级 (<code>6b684617</code>)</th>
+              <th style="width:140px">DSH 晋级 (<code>546f020b</code>)</th>
+              <th>翻转与 Verifier 归因</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>1. <code>regex-log</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">134s · 16c · 0.38M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">136s · 18c · 0.38M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">365s · 31c · 0.86M</div></td><td class="note-col">3/3 共过</td></tr>
+            <tr class="row-div"><td><strong>2. <code>sparql-university</code></strong></td><td><span class="badge fail">FAIL</span> <span class="badge fail">-回退</span><div class="cell-sub">98s · 21c · 0.38M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">81s · 24c · 0.49M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">280s · 41c · 0.86M</div></td><td class="note-col">仅 WS 负翻转（返回空集 <code>set()</code>）</td></tr>
+            <tr class="row-fail"><td><strong>3. <code>sam-cell-seg</code></strong></td><td><span class="badge fail">FAIL</span><div class="cell-sub">693s · 51c · 3.19M</div></td><td><span class="badge fail">FAIL</span> <span class="badge fail">NET</span><div class="cell-sub">280s · 10c · 0.14M</div></td><td><span class="badge fail">FAIL</span> <span class="badge mt">MT</span><div class="cell-sub">3289s · 100c · 9.94M</div></td><td class="note-col">0/3 全挂：WS <code>coords_x</code> 返回 tuple；MA 第 10 轮断流；DSH 满步 100c</td></tr>
+            <tr class="row-div"><td><strong>4. <code>mteb-retrieve</code></strong></td><td><span class="badge fail">FAIL</span> <span class="badge fail">-回退</span><div class="cell-sub">158s · 21c · 0.25M</div></td><td><span class="badge pass">PASS</span> <span class="badge pass">+翻转</span><div class="cell-sub">140s · 19c · 0.21M</div></td><td><span class="badge fail">FAIL</span> <span class="badge fail">-回退</span><div class="cell-sub">528s · 28c · 0.91M</div></td><td class="note-col">仅 MA 正翻转；WS 与 DSH 均负翻转选错编码排序（填 <code>HumanEval...</code>）</td></tr>
+            <tr><td><strong>5. <code>rstan-to-pystan</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">462s · 41c · 1.02M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">1533s · 47c · 1.17M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">872s · 33c · 1.01M</div></td><td class="note-col">3/3 共过；WS 最快（462s）</td></tr>
+            <tr><td><strong>6. <code>overfull-hbox</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">279s · 20c · 0.41M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">247s · 42c · 0.80M</div></td><td><span class="badge pass">PASS</span> <span class="badge pass">+翻转</span><div class="cell-sub">679s · 20c · 0.28M</div></td><td class="note-col">3/3 共过；DSH 相对基线 68c 超时正翻转（20c 过）</td></tr>
+            <tr><td><strong>7. <code>custom-memory-heap-crash</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">70s · 14c · 0.16M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">315s · 45c · 1.18M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">252s · 17c · 0.25M</div></td><td class="note-col">3/3 共过；WS 70s 最快</td></tr>
+            <tr class="row-fail"><td><strong>8. <code>extract-moves-from-video</code></strong></td><td><span class="badge fail">FAIL</span> <span class="badge mt">MT</span><div class="cell-sub">1744s · 100c · 7.33M</div></td><td><span class="badge fail">FAIL</span> <span class="badge to">TO</span><div class="cell-sub">1802s · 0c · 0*</div></td><td><span class="badge fail">FAIL</span> <span class="badge mt">MT</span><div class="cell-sub">1460s · 100c · 5.54M</div></td><td class="note-col">0/3 全挂：WS/DSH 均撞满 100c；MA 超时</td></tr>
+            <tr class="row-div"><td><strong>9. <code>db-wal-recovery</code></strong></td><td><span class="badge pass">PASS</span> <span class="badge pass">+翻转</span><div class="cell-sub">43s · 10c · 0.07M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">56s · 18c · 0.21M</div></td><td><span class="badge fail">FAIL</span> <span class="badge fail">-回退</span><div class="cell-sub">205s · 22c · 0.28M</div></td><td class="note-col">WS 正翻转秒过；DSH 第 1 步未备份直接 <code>sqlite3</code> 探查致 WAL 被删，负翻转</td></tr>
+            <tr><td><strong>10. <code>chess-best-move</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">60s · 11c · 0.07M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">379s · 49c · 1.90M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">705s · 42c · 1.48M</div></td><td class="note-col">3/3 共过；WS 60s 速通</td></tr>
+            <tr class="row-div"><td><strong>11. <code>caffe-cifar-10</code></strong> <span class="badge v3">V3</span></td><td><span class="badge pass">PASS</span> <span class="badge pass">+翻转</span><div class="cell-sub">1215s · 29c · 0.72M</div></td><td><span class="badge fail">FAIL</span> <span class="badge to">TO</span><div class="cell-sub">1202s · 0c · 0*</div></td><td><span class="badge fail">FAIL</span> <span class="badge to">TO</span><div class="cell-sub">1238s · 41c · 1.73M</div></td><td class="note-col">1/3 分歧：仅 WS <code>run4</code> 选 Makefile + 前置修 <code>io.cpp</code> 1215s <code>6/6</code> 全过；MA 与 DSH 均 20m 超时</td></tr>
+            <tr><td><strong>12. <code>feal-linear-cryptanalysis</code></strong></td><td><span class="badge pass">PASS</span> <span class="badge pass">+翻转</span><div class="cell-sub">132s · 13c · 0.52M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">531s · 45c · 4.97M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">237s · 15c · 0.35M</div></td><td class="note-col">3/3 共过；WS 正翻转（132s/13c），DSH 15c 速破</td></tr>
+            <tr><td><strong>13. <code>pytorch-model-recovery</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">122s · 17c · 0.26M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">208s · 25c · 0.52M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">209s · 14c · 0.16M</div></td><td class="note-col">3/3 共过；DSH 仅 14c / 0.16M</td></tr>
+            <tr><td><strong>14. <code>bn-fit-modify</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">71s · 15c · 0.15M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">88s · 21c · 0.24M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">181s · 20c · 0.13M</div></td><td class="note-col">3/3 共过；WS 71s 最快</td></tr>
+            <tr class="row-div"><td><strong>15. <code>raman-fitting</code></strong></td><td><span class="badge pass">PASS</span> <span class="badge pass">+翻转</span><div class="cell-sub">510s · 47c · 3.10M</div></td><td><span class="badge pass">PASS</span> <span class="badge pass">+翻转</span><div class="cell-sub">259s · 23c · 0.73M</div></td><td><span class="badge fail">FAIL</span><div class="cell-sub">637s · 46c · 2.84M</div></td><td class="note-col">WS 与 MA 双双正翻转；DSH 拟合参数未过</td></tr>
+            <tr class="row-div"><td><strong>16. <code>dna-insert</code></strong></td><td><span class="badge fail">FAIL</span><div class="cell-sub">138s · 14c · 0.32M</div></td><td><span class="badge fail">FAIL</span><div class="cell-sub">160s · 23c · 0.62M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">567s · 24c · 1.02M</div></td><td class="note-col">仅 DSH 通过；WS（5.17°C）与 MA 均卡引物 Tm 差 &gt;5°C</td></tr>
+            <tr><td><strong>17. <code>password-recovery</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">91s · 21c · 0.60M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">57s · 18c · 0.29M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">117s · 12c · 0.20M</div></td><td class="note-col">3/3 共过；MA 57s 最快、DSH 12c 最少</td></tr>
+            <tr class="row-fail"><td><strong>18. <code>filter-js-from-html</code></strong></td><td><span class="badge fail">FAIL</span><div class="cell-sub">352s · 14c · 1.17M</div></td><td><span class="badge fail">FAIL</span><div class="cell-sub">500s · 33c · 1.86M</div></td><td><span class="badge fail">FAIL</span><div class="cell-sub">1098s · 33c · 2.31M</div></td><td class="note-col">0/3 全挂：挡 XSS 但误改干净 HTML</td></tr>
+            <tr><td><strong>19. <code>openssl-selfsigned-cert</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">35s · 8c · 0.04M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">21s · 11c · 0.05M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">83s · 9c · 0.03M</div></td><td class="note-col">3/3 秒过</td></tr>
+            <tr><td><strong>20. <code>fix-git</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">30s · 9c · 0.06M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">16s · 11c · 0.07M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">109s · 12c · 0.07M</div></td><td class="note-col">3/3 秒过</td></tr>
+            <tr class="row-div"><td><strong>21. <code>make-mips-interpreter</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">403s · 43c · 4.52M</div></td><td><span class="badge fail">FAIL</span> <span class="badge fail">-回退</span> <span class="badge mt">MT</span><div class="cell-sub">819s · 101c · 12.88M</div></td><td><span class="badge fail">FAIL</span> <span class="badge fail">-回退</span> <span class="badge mt">MT</span><div class="cell-sub">1112s · 100c · 12.73M</div></td><td class="note-col">仅 WS 通过；MA 与 DSH 均撞满 100c 负翻转（DSH 已渲出 <code>frame.bmp</code> 仅缺 stdout 校验行）</td></tr>
+            <tr><td><strong>22. <code>circuit-fibsqrt</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">163s · 8c · 0.21M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">166s · 10c · 0.30M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">284s · 9c · 0.27M</div></td><td class="note-col">3/3 共过；WS 8c / DSH 9c</td></tr>
+            <tr><td><strong>23. <code>cancel-async-tasks</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">870s · 19c · 0.54M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">175s · 23c · 0.74M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">126s · 8c · 0.08M</div></td><td class="note-col">3/3 共过；DSH 8c / 126s 最快</td></tr>
+            <tr><td><strong>24. <code>path-tracing-reverse</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">238s · 24c · 1.71M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">286s · 23c · 1.83M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">405s · 34c · 2.23M</div></td><td class="note-col">3/3 共过；WS 最快最省</td></tr>
+            <tr><td><strong>25. <code>pypi-server</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">91s · 10c · 0.11M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">99s · 36c · 0.56M</div></td><td><span class="badge pass">PASS</span> <span class="badge pass">+翻转</span><div class="cell-sub">154s · 20c · 0.19M</div></td><td class="note-col">3/3 共过；DSH 凭 <code>daemon</code> 工具保活服务正翻转</td></tr>
+            <tr><td><strong>26. <code>headless-terminal</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">83s · 9c · 0.09M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">208s · 22c · 0.59M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">249s · 16c · 0.29M</div></td><td class="note-col">3/3 共过；WS 仅 9c</td></tr>
+            <tr><td><strong>27. <code>build-pov-ray</code></strong></td><td><span class="badge pass">PASS</span><div class="cell-sub">164s · 21c · 0.50M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">172s · 49c · 1.19M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">457s · 43c · 0.95M</div></td><td class="note-col">3/3 共过；WS 最快</td></tr>
+            <tr class="row-div"><td><strong>28. <code>install-windows-3.11</code></strong></td><td><span class="badge pass">PASS</span> <span class="badge mt">MT</span><div class="cell-sub">2455s · 100c · 9.11M</div></td><td><span class="badge fail">FAIL</span> <span class="badge mt">MT</span><div class="cell-sub">1359s · 101c · 5.46M</div></td><td><span class="badge fail">FAIL</span> <span class="badge mt">MT</span><div class="cell-sub">2882s · 100c · 5.39M</div></td><td class="note-col">仅 WS 凭多模态看图通过；MA/DSH 无看图均满步挂</td></tr>
+            <tr><td><strong>29. <code>qemu-startup</code></strong> <span class="badge v3">V3</span></td><td><span class="badge pass">PASS</span><div class="cell-sub">546s · 50c · 1.80M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">748s · 50c · 3.22M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">829s · 53c · 2.60M</div></td><td class="note-col">3/3 共过；DSH 官方通道调用 <code>daemon</code>×2 稳过</td></tr>
+            <tr><td><strong>30. <code>git-multibranch</code></strong> <span class="badge v3">V3</span></td><td><span class="badge pass">PASS</span><div class="cell-sub">72s · 13c · 0.19M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">90s · 23c · 0.35M</div></td><td><span class="badge pass">PASS</span><div class="cell-sub">786s · 19c · 0.22M</div></td><td class="note-col">V3 修复后 3/3 稳过；DSH 调用 <code>daemon</code>×2 通过</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- CHAPTER 5: CONCISE FAIRNESS AUDIT & LANDED ENGINEERING FIXES          -->
+  <!-- ===================================================================== -->
+  <section id="sec-fairness-fixes" class="section">
+    <div class="section-head">
+      <h2>五、已落地工程修复与后续演化改进建议</h2>
+      <span class="section-tag">调研期间闭环清单 · 面向高泛化演化的 3 项建议</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:42px">#</th>
+            <th style="width:175px">已落地修复项</th>
+            <th>解决的问题与验证铁证</th>
+            <th style="width:110px">状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1</strong></td>
+            <td><strong>三框架 100% 统一官方 Key + V3 镜像拉齐</strong></td>
+            <td>WS、MA、DSH 全部在统一官方 <code>deepseek-flash</code> 通道与 V3 离线镜像下完成 Train 20 + Test 30 全量评测，彻底消除 API 通道与镜像差异。</td>
+            <td><span class="badge pass">已闭环</span></td>
+          </tr>
+          <tr>
+            <td><strong>2</strong></td>
+            <td><strong>三框架超时与满步轨迹统一</strong></td>
+            <td>默认全部保留超时对话与 Token，已执行后超时统一返回 <code>finished</code>（<code>exit 0</code>）+ <code>*Timeout</code> 标记，WS 导出超时 10s→45s 并写入标准 <code>Trajectory.usage</code>（<strong>95/95 单测通过</strong>）。</td>
+            <td><span class="badge pass">已落地</span></td>
+          </tr>
+          <tr>
+            <td><strong>3</strong></td>
+            <td><strong>WorkSwarm 轨迹对齐 DSH 扁平协议</strong></td>
+            <td>消除 OTLP 重放与超时 <code>chat.*</code> 刷屏，20 题 <code>messages</code> 总量 <strong>9.29 MB → 5.05 MB (-45.6%)</strong>、超时大题 <strong>-60.7%</strong>（<strong>146/146 单测通过</strong>）。</td>
+            <td><span class="badge pass">已落地</span></td>
+          </tr>
+          <tr>
+            <td><strong>4</strong></td>
+            <td><strong>宿主机离线自测运行时暴露 + DSH Prompt 转义修复</strong></td>
+            <td>在 <code>runtime-facts.md</code> 动态暴露 WS 本地 venv 与 DSH Node24 离线冒烟命令（<strong>66 passed</strong>），并于 12-21 修复 <code>PROPOSE_DSH_PLUGIN</code> 示例 JSON 花括号未转义引发的 <code>KeyError</code>。</td>
+            <td><span class="badge pass">已落地</span></td>
+          </tr>
+          <tr>
+            <td><strong>5</strong></td>
+            <td><strong>三框架默认配置回归各自原生 Worker</strong></td>
+            <td>全部 7 份默认实验配置已恢复为各框架自身原生 Worker（<code>jiuwenswarm minimal</code> / <code>deepseek_harness minimal</code> / <code>miniagent</code>，<strong>42/42 启动器单测通过</strong>）。</td>
+            <td><span class="badge pass">已落地</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout good">
+      <strong>基于 12-22 三框架全官方实测，后续进一步提升演化泛化性的 3 项关键建议：</strong><br/>
+      1. <strong>强制提交前真实加载冒烟校验（防 0/20 白耗步数）</strong>：在 DSH Worker 提交前用本地 <code>worker-runtime-0.1.0-rc5</code> 真正执行一次 <code>defineTool</code> / <code>app-boot</code> 加载，彻底拦截 <code>required: false</code> 这类启动期 Schema 报错。<br/>
+      2. <strong>防训练集单题过拟合 + 核验机制是否真实触发</strong>：在 <code>PROPOSE</code> 提示与诊断摘要中显式汇报已挂钩子/插件的真实触发次数，并禁止把训练集特定 API 签名（如 <code>density/support/n</code>）或单题语法（如 <code>:wq</code>）硬编码进全局提示词。<br/>
+      3. <strong>算法层防空转 + Multi-trial（≥2–3 遍）降方差</strong>：12-22/23 三遍复测已证实 Test 30 单轮波动高达 <strong>SD ±1.73–2.00 题（极差 3–4 题 / 10–13pp）</strong>，建议在 <code>MetaHarness._propose()</code> 增加全历史快照去重 + 历史 Worker 轨迹摘要化，并对 Top 候选及最终 Held-Out 验收实行 <strong>2–3 trial 均值判定</strong>以压低单轮噪声。
+    </div>
+  </section>
+
+  <div class="footer-note">
+    FlashRSI 三框架精简对比报告（2026-12-23 统一官方 Key · 含 3 遍方差复测终版）｜3 框架 × 2 版本（6 组）+ 晋级版 3 遍复测｜总览 · 一、底座与口径 · 二、基线对比 · 三、Worker 演化路程 · 四、晋级版对比 · 五、公平性与修复
+  </div>
+</div>
+
+<script>
+function toggleAllDetails() {
+  const all = Array.from(document.querySelectorAll('details.appendix-details'));
+  const anyClosed = all.some(d => !d.open);
+  all.forEach(d => d.open = anyClosed);
+  const btn = document.getElementById('toggleAllDetails');
+  if (btn) btn.textContent = anyClosed ? '收起全部附录表' : '展开全部附录表';
+}
+</script>
+</body>
+</html>

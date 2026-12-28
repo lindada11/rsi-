@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DeepSeek Harness 两轮实验深度对比报告（12-17/18 dd5d7509 vs 12-21/22 546f020b）</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --old: #059669;
+    --new: #d97706;
+    --accent: #2563eb;
+    --pass-bg: #dcfce7; --pass-fg: #166534;
+    --fail-bg: #fee2e2; --fail-fg: #991b1b;
+    --warn-bg: #fef3c7; --warn-fg: #92400e;
+    --info-bg: #e0f2fe; --info-fg: #075985;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.62;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(255,255,255,0.92); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  .brand { font-weight: 700; font-size: 15px; color: var(--text); }
+  .nav { display: flex; gap: 8px; flex-wrap: wrap; }
+  .nav a {
+    text-decoration: none; font-size: 13px; padding: 4px 10px; border-radius: 999px;
+    color: var(--text); background: #f1f5f9; transition: 0.15s;
+  }
+  .nav a:hover { background: #e2e8f0; }
+  .nav a.active { background: #0f172a; color: #fff; }
+  .topbar-right { margin-left: auto; }
+  .toggle-btn {
+    border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 12px; font-weight: 600;
+    padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  }
+  .toggle-btn:hover { background: #f1f5f9; }
+  .container { max-width: 1180px; margin: 0 auto; padding: 24px 22px 72px; }
+  .hero {
+    background: linear-gradient(135deg, #064e3b 0%, #0f172a 58%, #78350f 100%);
+    color: #fff; border-radius: 16px; padding: 26px 30px; margin-bottom: 22px;
+  }
+  .hero .kicker { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #6ee7b7; font-weight: 600; }
+  .hero h1 { margin: 6px 0 8px; font-size: 24px; line-height: 1.3; }
+  .hero p { margin: 0; color: #e2e8f0; font-size: 14px; max-width: 960px; }
+  .meta-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .meta-pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,0.13); color: #f1f5f9; }
+  .section {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 22px 24px; margin-bottom: 22px; box-shadow: 0 1px 2px rgba(15,23,42,0.03);
+  }
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 16px; }
+  .section-head h2 { margin: 0; font-size: 19px; }
+  .section-tag { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #ecfdf5; color: #047857; }
+  h3 { margin: 20px 0 10px; font-size: 15.5px; color: #1e293b; }
+  h4 { margin: 14px 0 8px; font-size: 14px; color: #334155; }
+  p { margin: 8px 0; font-size: 13.5px; color: #334155; }
+  .callout {
+    background: #f8fafc; border-left: 4px solid #3b82f6; border-radius: 0 8px 8px 0;
+    padding: 12px 15px; margin: 12px 0; font-size: 13.5px; color: #334155;
+  }
+  .callout.warn { border-left-color: #f59e0b; background: #fffbeb; }
+  .callout.good { border-left-color: #10b981; background: #ecfdf5; }
+  .callout.bad { border-left-color: #ef4444; background: #fef2f2; }
+  .kpi-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin: 14px 0; }
+  @media (max-width: 820px) { .kpi-grid-2 { grid-template-columns: 1fr; } }
+  .kpi-card { border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; position: relative; overflow: hidden; background: #fff; }
+  .kpi-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px; }
+  .kpi-card.old::before { background: var(--old); }
+  .kpi-card.new::before { background: var(--new); }
+  .kpi-name { font-size: 13px; font-weight: 700; color: var(--muted); }
+  .kpi-score { font-size: 27px; font-weight: 800; margin: 5px 0; }
+  .kpi-sub { font-size: 12.8px; color: #475569; margin: 3px 0; }
+  .stat-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
+  @media (max-width: 820px) { .stat-strip { grid-template-columns: repeat(2, 1fr); } }
+  .mini-stat { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 13px; }
+  .mini-stat .lbl { font-size: 12px; color: var(--muted); }
+  .mini-stat .val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  .mini-stat .desc { font-size: 11.5px; color: #475569; margin-top: 2px; }
+  .chart-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 14px 0; }
+  @media (max-width: 860px) { .chart-grid { grid-template-columns: 1fr; } }
+  .chart-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; background: #fcfcfd; }
+  .chart-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; color: #1e293b; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.8px; margin: 10px 0; }
+  th, td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-weight: 700; color: #1e293b; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow-x: auto; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.8px; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+  pre {
+    margin: 8px 0; padding: 11px 13px; border-radius: 8px; background: #0f172a; color: #e2e8f0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.6px;
+    line-height: 1.5; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+  .badge.pass { background: var(--pass-bg); color: var(--pass-fg); }
+  .badge.fail { background: var(--fail-bg); color: var(--fail-fg); }
+  .badge.warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .badge.info { background: var(--info-bg); color: var(--info-fg); }
+  .cell-sub { font-size: 11.5px; color: #475569; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .win { font-weight: 700; color: #047857; }
+  .lose { font-weight: 700; color: #b45309; }
+  .row-old { background: #f0fdf4; }
+  .row-new { background: #fffbeb; }
+  .row-diff { background: #fff7ed; }
+  .row-fail { background: #fef2f2; }
+  .cause-card {
+    border: 1px solid var(--border); border-radius: 12px; padding: 15px 18px; margin: 13px 0;
+    background: #fcfcfd; border-left: 4px solid #059669;
+  }
+  .cause-card.warn { border-left-color: #d97706; }
+  .cause-card.red { border-left-color: #dc2626; }
+  .cause-card.blue { border-left-color: #2563eb; }
+  .cause-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+  .cause-head h3 { margin: 0; font-size: 15.2px; }
+  .two-col { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 10px 0; }
+  @media (max-width: 860px) { .two-col { grid-template-columns: 1fr; } }
+  .code-box { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: #fff; }
+  .code-box h4 { margin: 0 0 6px; }
+  details.appendix-details {
+    border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 14px;
+    background: #f8fafc; margin-top: 14px;
+  }
+  details.appendix-details[open] { background: #ffffff; }
+  details.appendix-details > summary {
+    cursor: pointer; font-weight: 700; font-size: 13.5px; color: #0f172a;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; list-style: none;
+  }
+  details.appendix-details > summary::-webkit-details-marker { display: none; }
+  details.appendix-details > summary::before { content: "▸"; display: inline-block; margin-right: 6px; color: #059669; }
+  details.appendix-details[open] > summary::before { transform: rotate(90deg); }
+  .summary-hint { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: auto; }
+  .footer-note { text-align: center; font-size: 12px; color: var(--muted); margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">FlashRSI · DeepSeek Harness 两轮实验深度对比</div>
+  <nav class="nav">
+    <a href="#sec-overview" class="active">总览</a>
+    <a href="#sec-metrics">一、配置与全景指标</a>
+    <a href="#sec-why">二、为何新版不如旧版（5大根因）</a>
+    <a href="#sec-code">三、5步演化与插件源码对照</a>
+    <a href="#sec-matrix">四、30题逐题四象限矩阵</a>
+    <a href="#sec-next">五、融合黄金版建议</a>
+  </nav>
+  <div class="topbar-right">
+    <button type="button" class="toggle-btn" id="toggleAllDetails" onclick="toggleAllDetails()">展开全部折叠区</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="hero">
+    <div class="kicker">DeepSeek Harness (minimal) · Controlled Round-to-Round Diagnostic · 2026-12-22</div>
+    <h1>为什么这批 DSH 实验不如上一批？两轮实验全链路深度对比报告</h1>
+    <p>同样使用原生 <code>deepseek_harness minimal</code> 作为 Target 与 Worker（<code>DeepSeek-V4-Pro</code>）、同样的 Train 20 + Held-Out Test 30，为什么<strong>新轮（12-21/22 官方 Key，吞吐快 56%，Train 20 拿到更高 17/20）</strong>在 Test 30 上反而只拿到 <strong>21/30（-1 相对基线）</strong>、总耗时更长（313.4m）、总输入贵近一倍（55.23M），全面落败于<strong>旧轮（12-17/18 公司池，Test 30 拿到 24/30，+1 且 0 回退、0 超时 0 满步、输入 29.39M）</strong>？本报告从轨迹、源码、机制触发率与逐题行为给出完整归因。</p>
+    <div class="meta-pills">
+      <span class="meta-pill">旧轮（前批）：12-17/18 · af10e6e5 → dd5d7509 (Step 0)</span>
+      <span class="meta-pill">新轮（本批）：12-21/22 · 7814c437 → 546f020b (Step 3)</span>
+      <span class="meta-pill">对比范围：Train 20 + Test 30 共 100 场完整轨迹</span>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 0: OVERVIEW                                                   -->
+  <!-- ===================================================================== -->
+  <section id="sec-overview" class="section">
+    <div class="section-head">
+      <h2>开篇｜一页总览：为什么“训练集更高、API 更快”的新版反输 3 题？</h2>
+      <span class="section-tag">核心悖论与数据全景</span>
+    </div>
+
+    <div class="kpi-grid-2">
+      <div class="kpi-card old">
+        <div class="kpi-name">前批实验（12-17/18 · 公司池 · 晋级 <code>dd5d7509</code> / Step 0）</div>
+        <div class="kpi-score" style="color:#047857">Test 30：24 / 30 <span style="font-size:16px">(80.0% · +3.3pp)</span></div>
+        <div class="kpi-sub">基线 23/30 → 晋级 24/30：<strong>+1 / -0（0 回退）</strong> ｜ Train 20：14/20 → <strong>16/20 (80%)</strong></div>
+        <div class="kpi-sub">核心武器：<strong>6/11/13 分钟墙钟 <code>user message</code> 止损钩子</strong>（Test 30 实测触发 <strong>85 次 / 17 题</strong>）+ 9 条纯通用指南（含 <code>setsid -f</code>）</div>
+        <div class="kpi-sub">运行效率：执行 <strong>253.0m (-25.1%)</strong> ｜ 输入 <strong>29.39M (-53.9%)</strong> ｜ <strong>TO 0 · MT 0</strong>（全部异常清零）</div>
+      </div>
+      <div class="kpi-card new">
+        <div class="kpi-name">本批实验（12-21/22 · 官方 Key · 晋级 <code>546f020b</code> / Step 3）</div>
+        <div class="kpi-score" style="color:#b45309">Test 30：21 / 30 <span style="font-size:16px">(70.0% · -3.3pp)</span></div>
+        <div class="kpi-sub">基线 22/30 → 晋级 21/30：<strong>+2 / -3（净降 -1）</strong> ｜ Train 20：15/20 → <strong>17/20 (85%)</strong></div>
+        <div class="kpi-sub">核心改动：脱离宿主 <code>daemon</code> 工具（Test 30 触发 <strong>6 次 / 4 题</strong>）+ <strong>3 个官方压缩/计量包（0/50 触发）</strong> + <code>max_tokens</code> 续写（<strong>0/50 触发</strong>）+ 含训练集补丁的 8 条规则</div>
+        <div class="kpi-sub">运行效率：执行 <strong>313.4m (-3.2%)</strong> ｜ 输入 <strong>55.23M (-32.9%)</strong> ｜ <strong>TO 1 · MT 4（4 题满步全挂）</strong></div>
+      </div>
+    </div>
+
+    <div class="stat-strip">
+      <div class="mini-stat">
+        <div class="lbl">Test 30 晋级对决</div>
+        <div class="val" style="color:#047857">旧版 3 : 0 完胜</div>
+        <div class="desc">21 共过 · 6 共挂 · 仅旧过 3 · 仅新过 0</div>
+      </div>
+      <div class="mini-stat">
+        <div class="lbl">核心机制覆盖面</div>
+        <div class="val" style="color:#047857">17 题 vs 4 题</div>
+        <div class="desc">旧墙钟钩子 85 次 vs 新 daemon 6 次</div>
+      </div>
+      <div class="mini-stat">
+        <div class="lbl">21 题共过常规效率</div>
+        <div class="val" style="color:#2563eb">新版反省 29.6%</div>
+        <div class="desc">新 13.55M / 121.6m vs 旧 19.26M / 135.5m</div>
+      </div>
+      <div class="mini-stat">
+        <div class="lbl">5 题长尾难题开销</div>
+        <div class="val" style="color:#dc2626">新版贵 6.3 倍</div>
+        <div class="desc">新 35.34M / 162.2m vs 旧 5.61M / 86.8m</div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <!-- Chart 1: Train 20 5-step curves Old vs New -->
+      <div class="chart-card">
+        <div class="chart-title">Train 20 五步演化走势：旧轮 (12-17) vs 新轮 (12-22)</div>
+        <svg viewBox="0 0 540 265" width="100%" height="auto" role="img" aria-label="DSH 两轮 Train 20 五步演化走势对比">
+          <g stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3">
+            <line x1="54" y1="34" x2="506" y2="34" />
+            <line x1="54" y1="68" x2="506" y2="68" />
+            <line x1="54" y1="102" x2="506" y2="102" />
+            <line x1="54" y1="136" x2="506" y2="136" />
+            <line x1="54" y1="170" x2="506" y2="170" />
+          </g>
+          <line x1="54" y1="204" x2="506" y2="204" stroke="#94a3b8" stroke-width="1.2" />
+          <line x1="54" y1="28" x2="54" y2="204" stroke="#94a3b8" stroke-width="1.2" />
+          <g font-size="11" fill="#64748b" text-anchor="end">
+            <text x="46" y="38">90%</text>
+            <text x="46" y="72">85%</text>
+            <text x="46" y="106">80%</text>
+            <text x="46" y="140">75%</text>
+            <text x="46" y="174">70%</text>
+            <text x="46" y="208">65%</text>
+          </g>
+          <g font-size="11.5" fill="#334155" font-weight="600" text-anchor="middle">
+            <text x="54" y="224">Base</text>
+            <text x="144.4" y="224">Step 0</text>
+            <text x="234.8" y="224">Step 1</text>
+            <text x="325.2" y="224">Step 2</text>
+            <text x="415.6" y="224">Step 3</text>
+            <text x="506" y="224">Step 4</text>
+          </g>
+          <!-- Old: 70, 80*, 75, 70, 65, 70 -> y = 204 - (pct-65)*6.8 -->
+          <polyline fill="none" stroke="#059669" stroke-width="2.8" stroke-linejoin="round"
+            points="54,170 144.4,102 234.8,136 325.2,170 415.6,204 506,170" />
+          <!-- New: 75, 75, 80, 65, 85*, 70 -->
+          <polyline fill="none" stroke="#d97706" stroke-width="2.8" stroke-linejoin="round" stroke-dasharray="6,3"
+            points="54,136 144.4,136 234.8,102 325.2,204 415.6,68 506,170" />
+          <!-- Old dots -->
+          <circle cx="54" cy="170" r="4.5" fill="#059669" stroke="#fff" stroke-width="1.5" />
+          <circle cx="144.4" cy="102" r="7.5" fill="#d1fae5" stroke="#059669" stroke-width="2" />
+          <circle cx="144.4" cy="102" r="3.5" fill="#059669" />
+          <circle cx="234.8" cy="136" r="4.3" fill="#059669" stroke="#fff" stroke-width="1.5" />
+          <circle cx="325.2" cy="170" r="4.3" fill="#059669" stroke="#fff" stroke-width="1.5" />
+          <circle cx="415.6" cy="204" r="4.3" fill="#059669" stroke="#fff" stroke-width="1.5" />
+          <circle cx="506" cy="170" r="4.3" fill="#059669" stroke="#fff" stroke-width="1.5" />
+          <g font-size="10.5" fill="#047857" font-weight="700">
+            <text x="62" y="184">70%</text>
+            <text x="144.4" y="88" text-anchor="middle">★ 80% (dd5d7509)</text>
+            <text x="234.8" y="152" text-anchor="middle">75%</text>
+            <text x="325.2" y="162" text-anchor="middle">70%</text>
+            <text x="415.6" y="196" text-anchor="middle">65%</text>
+          </g>
+          <!-- New dots -->
+          <circle cx="54" cy="136" r="4.5" fill="#d97706" stroke="#fff" stroke-width="1.5" />
+          <circle cx="144.4" cy="136" r="4.3" fill="#d97706" stroke="#fff" stroke-width="1.5" />
+          <circle cx="234.8" cy="102" r="4.5" fill="#d97706" stroke="#fff" stroke-width="1.5" />
+          <circle cx="325.2" cy="204" r="4.3" fill="#d97706" stroke="#fff" stroke-width="1.5" />
+          <circle cx="415.6" cy="68" r="7.5" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+          <circle cx="415.6" cy="68" r="3.5" fill="#d97706" />
+          <circle cx="506" cy="170" r="3.2" fill="#d97706" />
+          <g font-size="10.5" fill="#b45309" font-weight="700">
+            <text x="62" y="129">75%</text>
+            <text x="144.4" y="152" text-anchor="middle">75%</text>
+            <text x="234.8" y="93" text-anchor="middle">80%</text>
+            <text x="325.2" y="196" text-anchor="middle">65%</text>
+            <text x="415.6" y="54" text-anchor="middle">★ 85% (546f020b)</text>
+            <text x="502" y="186" text-anchor="end">70%</text>
+          </g>
+          <!-- Legend -->
+          <g font-size="11" fill="#334155">
+            <line x1="78" y1="248" x2="104" y2="248" stroke="#059669" stroke-width="2.8" />
+            <text x="110" y="252">旧轮 12-17（Train 80%★ → Test 80%）</text>
+            <line x1="316" y1="248" x2="342" y2="248" stroke="#d97706" stroke-width="2.8" stroke-dasharray="6,3" />
+            <text x="348" y="252">新轮 12-22（Train 85%★ → Test 70%）</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Chart 2: Token & Time Split (21 common tasks vs 5 long-tail hard tasks) -->
+      <div class="chart-card">
+        <div class="chart-title">Test 30 输入 Token 分层解剖：21 道常规共过 vs 5 道长尾难题</div>
+        <svg viewBox="0 0 540 265" width="100%" height="auto" role="img" aria-label="21 题常规共过与 5 题长尾难题 Token 对比">
+          <g stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3">
+            <line x1="56" y1="36" x2="508" y2="36" />
+            <line x1="56" y1="78" x2="508" y2="78" />
+            <line x1="56" y1="120" x2="508" y2="120" />
+            <line x1="56" y1="162" x2="508" y2="162" />
+          </g>
+          <line x1="56" y1="204" x2="508" y2="204" stroke="#94a3b8" stroke-width="1.2" />
+          <line x1="56" y1="28" x2="56" y2="204" stroke="#94a3b8" stroke-width="1.2" />
+          <g font-size="11" fill="#64748b" text-anchor="end">
+            <text x="48" y="40">40M</text>
+            <text x="48" y="82">30M</text>
+            <text x="48" y="124">20M</text>
+            <text x="48" y="166">10M</text>
+            <text x="48" y="208">0M</text>
+          </g>
+          <!-- scale: 40M = 168px -> 4.2px per 1M -->
+          <!-- Group 1: 21 common-pass (OLD 19.26M = 80.9px, NEW 13.55M = 56.9px) -->
+          <rect x="86" y="123.1" width="54" height="80.9" rx="4" fill="#059669" />
+          <rect x="152" y="147.1" width="54" height="56.9" rx="4" fill="#d97706" />
+          <text x="113" y="117" font-size="11" fill="#047857" font-weight="700" text-anchor="middle">19.26M</text>
+          <text x="113" y="140" font-size="9.5" fill="#fff" text-anchor="middle">135.5m</text>
+          <text x="179" y="141" font-size="11" fill="#b45309" font-weight="700" text-anchor="middle">13.55M</text>
+          <text x="179" y="163" font-size="9.5" fill="#fff" text-anchor="middle">121.6m</text>
+          <rect x="92" y="88" width="110" height="18" rx="9" fill="#dbeafe" />
+          <text x="147" y="100.5" font-size="10.5" fill="#1d4ed8" font-weight="700" text-anchor="middle">新版省 29.6% · 更快</text>
+          <text x="147" y="224" font-size="12" fill="#0f172a" font-weight="700" text-anchor="middle">21 道常规共过题</text>
+
+          <!-- Group 2: 5 long-tail hard tasks (OLD 5.61M = 23.6px, NEW 35.34M = 148.4px) -->
+          <rect x="318" y="180.4" width="54" height="23.6" rx="4" fill="#059669" />
+          <rect x="384" y="55.6" width="54" height="148.4" rx="4" fill="#dc2626" />
+          <text x="345" y="174" font-size="11" fill="#047857" font-weight="700" text-anchor="middle">5.61M</text>
+          <text x="345" y="196" font-size="9.2" fill="#fff" text-anchor="middle">86.8m</text>
+          <text x="411" y="49" font-size="11.5" fill="#b91c1c" font-weight="800" text-anchor="middle">35.34M</text>
+          <text x="411" y="72" font-size="10" fill="#fff" font-weight="700" text-anchor="middle">162.2m</text>
+          <text x="411" y="86" font-size="9.5" fill="#fecaca" text-anchor="middle">441 轮 · 4 满步</text>
+          <rect x="306" y="22" width="144" height="18" rx="9" fill="#fee2e2" />
+          <text x="378" y="34.5" font-size="10.5" fill="#991b1b" font-weight="700" text-anchor="middle">新版暴增 6.3×（无止损）</text>
+          <text x="378" y="224" font-size="12" fill="#0f172a" font-weight="700" text-anchor="middle">5 道长尾难题（占新版 64%）</text>
+
+          <!-- Legend -->
+          <g font-size="11" fill="#334155">
+            <rect x="92" y="242" width="12" height="10" rx="2" fill="#059669" />
+            <text x="109" y="251">旧版 dd5d7509（含墙钟止损）</text>
+            <rect x="292" y="242" width="12" height="10" rx="2" fill="#d97706" />
+            <text x="309" y="251">新版 546f020b（无止损 / 压缩 0 触发）</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <div class="callout bad">
+      <strong>一句话总结核心结论：</strong><br/>
+      新版并不是模型变差（官方 Key 吞吐反而快 <strong>56%</strong>，在 21 道常规共过题上新版比旧版<strong>快 10.3%、省 29.6% Token</strong>），而是<strong>演化方向发生了根本分化</strong>：旧版在 Step 0 演化出了高频生效、普适的 <strong>6/11/13 分钟墙钟 <code>user message</code> 止损钩子（Test 30 触发 85 次 / 17 题）</strong>，彻底驯服长尾失控并零回退提分；而新版把精力分散到了<strong>全程 0/50 触发的官方压缩插件与 <code>max_tokens</code> 续写</strong>以及<strong>过拟合 Train 20 单题的提示词补丁</strong>上，虽然造出了真正有效的 <code>daemon</code> 工具（救活 <code>hf</code> 与 <code>pypi</code>）并在训练集冲到 <code>17/20</code>，却缺少全局止损机制，最终在 Test 30 的 5 道长尾题上爆烧 <strong>35.34M Token（旧版的 6.3 倍）</strong> 并输掉 3 题。
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 1: FULL METRICS & SETUP                                       -->
+  <!-- ===================================================================== -->
+  <section id="sec-metrics" class="section">
+    <div class="section-head">
+      <h2>一、两轮实验配置边界与全景指标对照</h2>
+      <span class="section-tag">完全相同 Worker 载体 · 唯一环境差异是 API 通道速度</span>
+    </div>
+
+    <h3>1.1 实验配置对照</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:150px">配置维度</th>
+            <th>前批实验（12-17/18 · <code>af10e6e5 → dd5d7509</code>）</th>
+            <th>本批实验（12-21/22 · <code>7814c437 → 546f020b</code>）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Target / Worker 载体</strong></td>
+            <td>Target: <code>deepseek_harness minimal</code>（<code>max_turns=100</code>）<br/>Worker: 原生 <code>deepseek_harness minimal</code>（<code>DeepSeek-V4-Pro</code>）</td>
+            <td><strong>完全一致</strong>：Target &amp; Worker 均为原生 <code>deepseek_harness minimal</code>（<code>max_turns=100</code>，<code>DeepSeek-V4-Pro</code>）</td>
+          </tr>
+          <tr>
+            <td><strong>API 通道与 Target 模型</strong></td>
+            <td>公司代理池 <code>DeepSeek-V4.1-Flash-1214</code>（实测吞吐 <strong>142–173 tok/s</strong>）</td>
+            <td>官方直连 Key <code>deepseek-flash</code>（实测吞吐 <strong>228–285 tok/s，快 ~56%–65%</strong>）</td>
+          </tr>
+          <tr>
+            <td><strong>离线镜像与并发</strong></td>
+            <td>Test 30 中 28 题为原批 + 2 题 V3 官方串行对齐</td>
+            <td>Train 20 + Test 30 全量 100% 在 V3 离线镜像 + 官方 Key + 5 并发一次跑完</td>
+          </tr>
+          <tr>
+            <td><strong>晋级快照与轮次</strong></td>
+            <td><strong>Step 0 <code>dd5d7509</code></strong>（72L <code>index.mjs</code> + 13L <code>instructions.md</code>）</td>
+            <td><strong>Step 3 <code>546f020b</code></strong>（119L <code>index.js</code> + 19L <code>cordis.patch.yml</code> + 9L <code>instructions.md</code>）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>1.2 Train 20 与 Test 30 全量指标对比表（8 组实测）</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>评测批次</th>
+            <th class="num">通过率</th>
+            <th class="num">执行耗时<br/><span class="cell-sub">(LLM / 工具)</span></th>
+            <th class="num">总输入 / 未命中</th>
+            <th class="num">总输出 (轮次)</th>
+            <th class="num">Cache%</th>
+            <th class="num">模型吞吐</th>
+            <th class="num">异常<br/><span class="cell-sub">TO / MT</span></th>
+            <th>核心新机制实测触发</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>旧轮 Train 20 基线 (<code>af10e6e5</code>)</td>
+            <td class="num">14/20 (70.0%)</td>
+            <td class="num">184.8m<br/><span class="cell-sub">113.0m / 118.2m</span></td>
+            <td class="num">39.47M / 0.73M</td>
+            <td class="num">0.96M (647)</td>
+            <td class="num">98.15%</td>
+            <td class="num">142.1 tok/s</td>
+            <td class="num">TO 5 · MT 1</td>
+            <td class="muted">无</td>
+          </tr>
+          <tr class="row-old">
+            <td><strong>旧轮 Train 20 晋级 (<code>dd5d7509</code>)</strong></td>
+            <td class="num win"><strong>16/20 (80.0%)</strong><br/><span class="cell-sub">+2 (+10pp)</span></td>
+            <td class="num win"><strong>142.8m</strong><br/><span class="cell-sub">59.9m / 82.9m</span></td>
+            <td class="num win"><strong>17.10M</strong> / 0.42M<br/><span class="cell-sub">-56.7%</span></td>
+            <td class="num win"><strong>0.53M</strong> (516)</td>
+            <td class="num">97.56%</td>
+            <td class="num">147.0 tok/s</td>
+            <td class="num win">TO 2 · MT 0</td>
+            <td>墙钟钩子 <strong>31 次 (10 题)</strong>；<code>repeat</code> 0 次</td>
+          </tr>
+          <tr>
+            <td>新轮 Train 20 基线 (<code>7814c437</code>)</td>
+            <td class="num">15/20 (75.0%)</td>
+            <td class="num">199.0m<br/><span class="cell-sub">69.0m / 127.5m</span></td>
+            <td class="num">46.25M / 0.69M</td>
+            <td class="num">0.94M (732)</td>
+            <td class="num">98.52%</td>
+            <td class="num">227.5 tok/s</td>
+            <td class="num">TO 2 · MT 1</td>
+            <td class="muted">无</td>
+          </tr>
+          <tr class="row-new">
+            <td><strong>新轮 Train 20 晋级 (<code>546f020b</code>)</strong></td>
+            <td class="num win"><strong>17/20 (85.0%)</strong><br/><span class="cell-sub">+2 (+10pp)</span></td>
+            <td class="num">193.8m<br/><span class="cell-sub">61.2m / 130.1m</span></td>
+            <td class="num">45.82M / 0.49M<br/><span class="cell-sub">-0.9%</span></td>
+            <td class="num">0.97M (726)</td>
+            <td class="num win"><strong>98.94%</strong></td>
+            <td class="num win"><strong>263.1 tok/s</strong></td>
+            <td class="num">TO 2 · MT 1</td>
+            <td><code>daemon</code> <strong>2 次 (2 题)</strong>；压缩 0 · 续写 0</td>
+          </tr>
+          <tr>
+            <td>旧轮 Test 30 基线 (<code>af10e6e5</code>)</td>
+            <td class="num">23/30 (76.7%)</td>
+            <td class="num">337.7m<br/><span class="cell-sub">130.6m / 203.1m</span></td>
+            <td class="num">63.76M / 1.22M</td>
+            <td class="num">1.35M (1,130)</td>
+            <td class="num">98.09%</td>
+            <td class="num">172.6 tok/s</td>
+            <td class="num">TO 4 · MT 2</td>
+            <td class="muted">无</td>
+          </tr>
+          <tr class="row-old">
+            <td><strong>旧轮 Test 30 晋级 (<code>dd5d7509</code>)</strong></td>
+            <td class="num win"><strong>24/30 (80.0%)</strong><br/><span class="cell-sub">+1 (0 回退)</span></td>
+            <td class="num win"><strong>253.0m</strong><br/><span class="cell-sub">93.9m / 155.2m</span></td>
+            <td class="num win"><strong>29.39M</strong> / <strong>0.75M</strong><br/><span class="cell-sub">-53.9%</span></td>
+            <td class="num win"><strong>0.97M</strong> (903)</td>
+            <td class="num">97.44%</td>
+            <td class="num">173.0 tok/s</td>
+            <td class="num"><span class="badge pass">TO 0 · MT 0</span></td>
+            <td>墙钟钩子 <strong>85 次 (17 题)</strong>；<code>repeat</code> 0 次</td>
+          </tr>
+          <tr>
+            <td>新轮 Test 30 基线 (<code>7814c437</code>)</td>
+            <td class="num">22/30 (73.3%)</td>
+            <td class="num">323.9m<br/><span class="cell-sub">98.8m / 220.5m</span></td>
+            <td class="num">82.27M / 1.13M</td>
+            <td class="num">1.69M (1,180)</td>
+            <td class="num">98.63%</td>
+            <td class="num win"><strong>284.8 tok/s</strong></td>
+            <td class="num">TO 5 · MT 3</td>
+            <td class="muted">无</td>
+          </tr>
+          <tr class="row-new">
+            <td><strong>新轮 Test 30 晋级 (<code>546f020b</code>)</strong></td>
+            <td class="num lose"><strong>21/30 (70.0%)</strong><br/><span class="cell-sub">-1 (+2 / -3)</span></td>
+            <td class="num">313.4m<br/><span class="cell-sub">76.2m / 232.3m</span></td>
+            <td class="num">55.23M / 0.83M<br/><span class="cell-sub">-32.9%</span></td>
+            <td class="num">1.23M (1,062)</td>
+            <td class="num win"><strong>98.50%</strong></td>
+            <td class="num">270.1 tok/s</td>
+            <td class="num"><span class="badge fail">TO 1 · MT 4</span></td>
+            <td><code>daemon</code> <strong>6 次 (4 题)</strong>；压缩 0 · 续写 0</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 2: 5 ROOT CAUSES                                              -->
+  <!-- ===================================================================== -->
+  <section id="sec-why" class="section">
+    <div class="section-head">
+      <h2>二、为什么这次效果不如之前？5 大根因深度拆解</h2>
+      <span class="section-tag">从机制触发率、演化信号、提示词泛化与逐题归因彻底讲清</span>
+    </div>
+
+    <div class="cause-card">
+      <div class="cause-head">
+        <h3>根因 1｜核心机制覆盖面天壤之别：旧版高频生效（17/30 题），新版两套主力机制全程 0/50 空转</h3>
+        <span class="badge pass">最决定性差异</span>
+      </div>
+      <p>两轮 Worker 都往插件里塞了机制，但<strong>实际在评测中真正触发并改变 Agent 行为的比例相差一个数量级</strong>：</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>版本</th>
+              <th>引入的运行时机制</th>
+              <th class="num">Train 20 触发</th>
+              <th class="num">Test 30 触发</th>
+              <th>对测试集的真实贡献</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-old">
+              <td rowspan="2"><strong>旧版 <code>dd5d7509</code></strong></td>
+              <td><strong>6 / 11 / 13 分钟墙钟 <code>agent/pre-step</code> 钩子</strong>（以增量 <code>user message</code> 注入）</td>
+              <td class="num win"><strong>31 次（10 题）</strong></td>
+              <td class="num win"><strong>85 次（17 题）</strong></td>
+              <td><strong>决定性功臣</strong>：将 Test 30 超时/满步从 6 题清零至 <strong>0</strong>，输入腰斩 -53.9%，直接保住 <code>make-mips-interpreter</code> 51 轮收尾过关。</td>
+            </tr>
+            <tr class="row-old">
+              <td>官方 <code>@deepseek-ai/dsh-repeat-tool-reminder</code></td>
+              <td class="num muted">0 次</td>
+              <td class="num muted">0 次</td>
+              <td>未触发（未产生负作用）。</td>
+            </tr>
+            <tr class="row-new">
+              <td rowspan="3"><strong>新版 <code>546f020b</code></strong></td>
+              <td><strong>自造脱离宿主 <code>daemon</code> 工具</strong>（<code>spawn(..., detached: true)</code> + <code>unref()</code>）</td>
+              <td class="num win"><strong>2 次（2 题）</strong></td>
+              <td class="num win"><strong>6 次（4 题）</strong></td>
+              <td><strong>唯一稳定泛化的好改动</strong>：直接救活 <code>hf-model-inference</code> 与 <code>pypi-server</code>，但只覆盖少数常驻服务题（4/30）。</td>
+            </tr>
+            <tr class="row-new">
+              <td>3 个官方包：<code>dsh-token-meter</code> + <code>tool-result-pruner</code> + <code>compaction-basic</code></td>
+              <td class="num lose"><strong>0 次</strong></td>
+              <td class="num lose"><strong>0 次</strong></td>
+              <td><strong>全程空转</strong>：连跑满 212k token 的 <code>make-mips-interpreter</code> 都没发生上下文压缩回落。</td>
+            </tr>
+            <tr class="row-new">
+              <td><code>agent/turn-stopping</code> <code>max_tokens</code> 截断自动续写</td>
+              <td class="num lose"><strong>0 次</strong></td>
+              <td class="num lose"><strong>0 次</strong></td>
+              <td><strong>全程空转</strong>：官方通道全 50 题未再触发单轮 <code>max_tokens</code> 截断。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cause-card warn">
+      <div class="cause-head">
+        <h3>根因 2｜基线错题画像不同，直接把两轮 Worker 引向了两条完全不同的进化分叉</h3>
+        <span class="badge warn">进化路径分歧</span>
+      </div>
+      <p>同样是 <code>DeepSeek-V4-Pro</code> 驱动的原生 DSH Worker，为什么旧轮一步就想出墙钟倒计时钩子，新轮 5 步都没想出来？根源在 <strong>Train 20 基线的失败信号结构完全不同</strong>：</p>
+      <ul style="margin:6px 0;padding-left:20px;font-size:13.4px;color:#334155;">
+        <li><strong>旧轮基线（公司池 142 tok/s，14/20）</strong>：6 道错题里有 <strong>5 道超时 + 1 道满步</strong>（<code>query-optimize</code> 908s 做出 0.31s 解却未写 <code>/app/sol.sql</code>、<code>large-scale-text-editing</code> 751s 做出宏却沉迷压击键到 1207s 超时、<code>adaptive-rejection-sampler</code> 超时、<code>make-doom-for-mips</code> 超时、<code>winning-avg-corewars</code> 满 100 步）。<strong>“明明做出来了却因为超时没交卷”</strong>的痛点极其集中、刺眼，逼得 Worker 在 Step 0 直接写出 <strong>6/11/13 分钟倒计时钩子 + 早写落盘规则</strong>。</li>
+        <li><strong>新轮基线（官方 Key 228 tok/s，快 1.6×，15/20）</strong>：因为模型快了一截，<code>large-scale-text-editing</code> 直接过了，基线超时从 5 题骤降为 2 题，剩下的错题显得非常零散：1 题是 <code>hf-model-inference</code>（PTY 杀后台）、1 题是 <code>adaptive-rejection-sampler</code>（第 2 轮撞 <code>max_tokens</code> 强退）。于是新轮 Worker 把全部 5 步精力都投入了<strong>修单题特化问题</strong>（Step 0/1 反复打磨 <code>daemon</code> 工具、Step 0/3 反复折腾 <code>max_tokens</code> 续写及思考模式报错、Step 1/4 往提示词里堆单题补丁），<strong>自始至终没有建立全局时间止损机制</strong>。</li>
+      </ul>
+    </div>
+
+    <div class="cause-card red">
+      <div class="cause-head">
+        <h3>根因 3｜提示词泛化度 vs 训练集过拟合：旧版 9 条全通用，新版把 Train 20 单题签名硬写进了全局规则</h3>
+        <span class="badge fail">训练集虚高 · 测试集失效</span>
+      </div>
+      <p>直接对比两版 <code>plugin/instructions.md</code> 原文，高下立判：</p>
+      <div class="two-col">
+        <div class="code-box" style="border-top:3px solid #059669;">
+          <h4>旧版 <code>dd5d7509</code>（9 条，100% 通用终端纪律）</h4>
+          <ul style="margin:0;padding-left:18px;font-size:12.6px;color:#334155;">
+            <li>先列出所需路径、格式与端口（多数在 <code>/app</code>）；</li>
+            <li><strong>几分钟内先写出初版并自测</strong>，再逐步精修；</li>
+            <li>绝不只在聊天里输出答案，交付前复查路径存在；</li>
+            <li>探索命令必须有界（<code>head/tail/wc/grep -c</code>），慢命令加 <code>timeout</code>；</li>
+            <li>禁止重复失败调用；</li>
+            <li>常驻服务用 <code>setsid -f ... &gt;/tmp/app.log 2&gt;&amp;1 &lt;/dev/null</code> 脱离 PTY 并二次验活；</li>
+            <li>明确告知 15 分钟墙钟预算，先交付验真再做可选优化。</li>
+          </ul>
+          <p style="margin-top:8px;font-size:12px;color:#047857;"><strong>特点：0 条针对具体训练题的硬编码补丁，迁移到任意未知测试集零副作用。</strong></p>
+        </div>
+        <div class="code-box" style="border-top:3px solid #d97706;">
+          <h4>新版 <code>546f020b</code>（8 条，混入明显 Train 20 单题过拟合补丁）</h4>
+          <ul style="margin:0;padding-left:18px;font-size:12.6px;color:#334155;">
+            <li>前 4 条：通用早交付、少思考、用绝对路径、用 <code>daemon</code> 启服务；</li>
+            <li><span style="color:#b45309;font-weight:700;">[Train 20 补丁①]</span> “Never rewrite git history (no rebase, amend, filter-branch...)”——专治 Step 0 偶发回退的 <code>sanitize-git-repo</code>；</li>
+            <li><span style="color:#b45309;font-weight:700;">[Train 20 补丁②]</span> “When a task requires a public entry point with an unspecified argument order, make the signature tolerant (<strong>for example density/support/n, density/n, or n/density/support</strong>)”——直接把 Train 20 <code>adaptive-rejection-sampler</code> 的函数签名写进了全局提示词！</li>
+          </ul>
+          <p style="margin-top:8px;font-size:12px;color:#b45309;"><strong>后果：Train 20 冲上 17/20（甚至超过旧版 16/20），但这些补丁对 Test 30 零帮助。</strong></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="cause-card blue">
+      <div class="cause-head">
+        <h3>根因 4｜长尾失控彻底吞噬官方 Key 速度优势：21 题常规新版反赢，5 题长尾新版爆烧 6.3 倍</h3>
+        <span class="badge info">最核心效率反差</span>
+      </div>
+      <p>拆开 Test 30 后可以看到一个极其震撼的结构分化：<strong>在 21 道两轮都做对的常规题上，新版靠官方 Key 高吞吐其实全面赢过旧版（快 10.3%、轮次少 20.6%、输入省 29.6%）</strong>；但全盘输就输在 <strong>5 道长尾硬题</strong>——没有墙钟止损钩子且压缩插件 0 触发，导致新版一路撞满 100 步：</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>5 道长尾难题</th>
+              <th>旧版 <code>dd5d7509</code>（含墙钟止损）</th>
+              <th>新版 <code>546f020b</code>（无止损 / 压缩 0 触发）</th>
+              <th class="num">新版输入倍数</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-diff">
+              <td><strong><code>make-mips-interpreter</code></strong></td>
+              <td><span class="badge pass">PASS</span> 714s · 51 轮 · <strong>3.18M</strong>（nudge 6 次）</td>
+              <td><span class="badge fail">FAIL</span> <span class="badge warn">MT</span> 1085s · 100 轮 · <strong>12.73M</strong></td>
+              <td class="num lose"><strong>4.0×（且丢分）</strong></td>
+            </tr>
+            <tr>
+              <td><code>sam-cell-seg</code></td>
+              <td><span class="badge fail">FAIL</span> 734s · 24 轮 · <strong>0.77M</strong>（nudge 4 次）</td>
+              <td><span class="badge fail">FAIL</span> <span class="badge warn">MT</span> 3234s · 100 轮 · <strong>9.94M</strong></td>
+              <td class="num lose"><strong>12.9×</strong></td>
+            </tr>
+            <tr>
+              <td><code>extract-moves-from-video</code></td>
+              <td><span class="badge fail">FAIL</span> 1549s · 28 轮 · <strong>0.42M</strong>（nudge 14 次）</td>
+              <td><span class="badge fail">FAIL</span> <span class="badge warn">MT</span> 1431s · 100 轮 · <strong>5.54M</strong></td>
+              <td class="num lose"><strong>13.2×</strong></td>
+            </tr>
+            <tr>
+              <td><code>install-windows-3.11</code></td>
+              <td><span class="badge fail">FAIL</span> 1156s · 32 轮 · <strong>0.48M</strong>（nudge 13 次）</td>
+              <td><span class="badge fail">FAIL</span> <span class="badge warn">MT</span> 2768s · 100 轮 · <strong>5.39M</strong></td>
+              <td class="num lose"><strong>11.2×</strong></td>
+            </tr>
+            <tr>
+              <td><code>caffe-cifar-10</code></td>
+              <td><span class="badge fail">FAIL</span> 1057s（未超时，训完 500 轮）· 38 轮 · <strong>0.76M</strong>（nudge 17 次）</td>
+              <td><span class="badge fail">FAIL</span> <span class="badge warn">TO</span> 1214s（超时未完）· 41 轮 · <strong>1.73M</strong></td>
+              <td class="num lose"><strong>2.3×</strong></td>
+            </tr>
+            <tr class="row-fail">
+              <td><strong>5 题合计</strong></td>
+              <td><strong>1/5 过 · 86.8m · 173 轮 · 5.61M</strong></td>
+              <td><strong>0/5 过 · 162.2m · 441 轮 · 35.34M（占全 30 题 64%）</strong></td>
+              <td class="num lose"><strong>6.3× 输入 / 1.87× 耗时</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cause-card">
+      <div class="cause-head">
+        <h3>根因 5｜Test 30 净差 3 题（24 vs 21）逐题解剖：1 题输在机制缺失 + 2 题输在薄红利被个体失误盖过</h3>
+        <span class="badge pass">旧版 3 : 0 完胜</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:165px">差异题（仅旧版过）</th>
+              <th>旧版 <code>dd5d7509</code> 怎么过</th>
+              <th>新版 <code>546f020b</code> 为什么挂</th>
+              <th style="width:130px">归因性质</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-diff">
+              <td><strong><code>make-mips-interpreter</code></strong></td>
+              <td><span class="badge pass">PASS</span> 714s · 51 轮 · 3.18M<br/>墙钟钩子触发 6 次，促使尽早交付并完整验证 stdout 与 <code>frame.bmp</code>，51 轮稳过。</td>
+              <td><span class="badge fail">FAIL</span> <span class="badge warn">MT</span> 1085s · 100 轮 · 12.73M<br/>无止损一路微调到撞满 100 步；虽渲染出 <code>frame.bmp</code>（2/3 过），但 <code>test_vm_execution</code> 校验 stdout 缺 <code>I_InitGraphics</code> 行失败。</td>
+              <td><span class="badge fail">机制硬差异</span><br/>（缺墙钟止损）</td>
+            </tr>
+            <tr class="row-diff">
+              <td><strong><code>db-wal-recovery</code></strong></td>
+              <td><span class="badge pass">PASS</span> 203s · 20 轮 · 0.28M<br/>只读识别 <code>XOR 0x42</code>，在副本验通 11 条记录后无损写回。</td>
+              <td><span class="badge fail">FAIL</span> 174s · 22 轮 · 0.28M<br/>第 1 步未备份直接跑 <code>sqlite3 main.db</code>，SQLite 见损坏 WAL <strong>当场自动删除原 <code>main.db-wal</code></strong>；丢数后硬编水果记录且漏掉 <code>id=1</code> 更新（100≠150）。</td>
+              <td><span class="badge warn">个体操作失误</span><br/>（新版无增量对冲）</td>
+            </tr>
+            <tr class="row-diff">
+              <td><strong><code>mteb-retrieve</code></strong></td>
+              <td><span class="badge pass">PASS</span> 220s · 22 轮 · 0.28M<br/>读 <code>RetrievalEvaluator</code> 确认走规范 <code>PromptType.query</code>，填对 <code>MTEB...</code>。</td>
+              <td><span class="badge fail">FAIL</span> 498s · 28 轮 · 0.91M<br/>编码歧义选错默认方式，写出 <code>HumanEval...</code>（相对自身基线 40 轮复核通过反而发生负翻转）。</td>
+              <td><span class="badge warn">采样 / 过早收尾</span><br/>（新版无增量对冲）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 3: 5-STEP EVOLUTION & CODE COMPARISON                         -->
+  <!-- ===================================================================== -->
+  <section id="sec-code" class="section">
+    <div class="section-head">
+      <h2>三、两轮 5 步演化历程与晋级插件源码对照</h2>
+      <span class="section-tag">同样 5 步预算，每一步各自改了什么</span>
+    </div>
+
+    <h3>3.1 五步演化逐轮对比（Train 20）</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:72px">步次</th>
+            <th>旧轮（12-17 公司池 · 基线 14/20）</th>
+            <th>新轮（12-22 官方 Key · 基线 15/20）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Step 0</strong></td>
+            <td class="row-old"><code>dd5d7509</code>｜<span class="badge pass">16/20★ (晋级)</span><br/>一步到位：写 9 条纯通用指南（含 <code>setsid -f</code>）+ <strong>6/11/13m 墙钟 <code>user message</code> 钩子</strong> + 挂 <code>repeat-tool-reminder</code>。输入暴降 57%。</td>
+            <td><code>349e8d2d</code>｜<span class="badge warn">15/20 (持平)</span><br/>写 6 条规则 + <code>ctx.subprocess</code> 版 <code>daemon</code>（随宿主退出仍被杀）+ <code>max_tokens</code> 续写（含 <code>reasoningEffort: 'off'</code>）。+1/-1。</td>
+          </tr>
+          <tr>
+            <td><strong>Step 1</strong></td>
+            <td><code>08d348f6</code>｜15/20<br/>新增 <code>tools/pre-execute</code> 拦截 <code>np.linalg.svd(full_matrices=True)</code> OOM（实测有效），因单题方差落选。</td>
+            <td class="row-new"><code>eb00ff21</code>｜<span class="badge pass">16/20★ (+5pp)</span><br/>改 <code>child_process.spawn(detached:true)</code> 真正脱离宿主 <code>daemon</code>（救活 <code>hf</code>）+ 挂 3 个官方压缩/计量包 + 增训练集补丁规则。<em>（注：首跑此步曾因 <code>required: false</code> 触 <code>JsonSchemaError</code> 0/20，分叉续跑后产出本版。）</em></td>
+          </tr>
+          <tr>
+            <td><strong>Step 2</strong></td>
+            <td><code>66e2bfae</code>｜14/20<br/>抓出 <code>lastLabel</code> 重复提醒 Bug 改为 <code>fired</code> 集合单次触发；弃 SVD 拦截。</td>
+            <td><code>886a4424</code>｜<span class="badge fail">13/20 (-10pp)</span><br/>删 <code>agent/request</code> 钩子 + 扩 10L 规则，4 题回退。</td>
+          </tr>
+          <tr>
+            <td><strong>Step 3</strong></td>
+            <td><code>1d43ef13</code>｜13/20<br/>基于 S0 组合 <code>fired</code> 修复 + SVD 拦截器。</td>
+            <td class="row-new"><code>546f020b</code>｜<span class="badge pass">17/20★ (晋级)</span><br/>精准定位 <code>eb00ff21</code> 在 <code>ars</code> 崩溃因 <code>reasoningEffort: 'off'→'high'</code> 缺 <code>reasoning_content</code>，删掉 <code>agent/request</code> 钩子救活 <code>ars</code>，Cache 98.9%。</td>
+          </tr>
+          <tr>
+            <td><strong>Step 4</strong></td>
+            <td><code>a7fa7cbc</code>｜14/20<br/>抓出 <code>STREAM_CLOSED</code> 无重试根因，加 <code>agent/request-error</code> 3 次退避重试。</td>
+            <td><code>772d3723</code>｜<span class="badge fail">14/20 (-5pp)</span><br/>沿用 <code>546f020b</code> 代码仅将 <code>instructions.md</code> 扩至 12L（硬写 <code>:wq</code> / <code>timeout 60</code>），立刻回退。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>3.2 两版晋级插件架构与代码机制对照</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:155px">对比维度</th>
+            <th>旧版晋级 <code>dd5d7509</code></th>
+            <th>新版晋级 <code>546f020b</code></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>改动文件规模</strong></td>
+            <td><code>index.mjs</code> <strong>72 行</strong> + <code>instructions.md</code> <strong>13 行</strong> + 默认 <code>cordis.patch.yml</code></td>
+            <td><code>index.js</code> <strong>119 行</strong> + <code>cordis.patch.yml</code> <strong>19 行</strong> + <code>instructions.md</code> <strong>9 行</strong></td>
+          </tr>
+          <tr>
+            <td><strong>解决 PTY 杀后台方式</strong></td>
+            <td>提示词指令级：要求手写 <code>setsid -f ... &gt;/tmp/app.log 2&gt;&amp;1 &lt;/dev/null</code></td>
+            <td><strong>工具级（更工程化！）</strong>：新增独立 <code>daemon</code> 工具，原生 <code>detached: true</code> + <code>unref()</code> + 脱敏环境 + 1.2s 启动日志回显</td>
+          </tr>
+          <tr>
+            <td><strong>时间 / 步数止损控制</strong></td>
+            <td><strong>有（王牌）</strong>：<code>agent/pre-step</code> 在 6 / 11 / 13 分钟追加 <code>user message</code>，<strong>Test 30 触发 85 次 / 17 题</strong></td>
+            <td><strong>无</strong>：0 止损钩子，4 道长尾题全部跑满 100 步</td>
+          </tr>
+          <tr>
+            <td><strong>上下文压缩 / 截断恢复</strong></td>
+            <td>仅挂 1 个官方包 <code>dsh-repeat-tool-reminder</code>（0/50 触发）</td>
+            <td>挂 3 个官方压缩/计量包（0/50 触发）+ <code>max_tokens</code> 续写（0/50 触发）</td>
+          </tr>
+          <tr>
+            <td><strong>KV Cache 保护</strong></td>
+            <td>97.44%（静态 System Prompt + 增量 user message）</td>
+            <td><strong>98.50%</strong>（静态 System Prompt + 无额外消息插入）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <details class="appendix-details">
+      <summary><span>展开查看｜两版晋级插件核心代码片段对比（旧版墙钟钩子 vs 新版 daemon 工具 &amp; cordis.patch.yml）</span><span class="summary-hint">点击展开代码</span></summary>
+      <div class="two-col" style="margin-top:10px;">
+        <div class="code-box">
+          <h4>旧版 <code>dd5d7509/plugin/index.mjs</code>（核心止损钩子）</h4>
+<pre>const TIME_NUDGES = [
+  { atMs:  6 * 60_000, label: 'time checkpoint: candidate written?', ... },
+  { atMs: 11 * 60_000, label: 'time checkpoint: finalize now', ... },
+  { atMs: 13 * 60_000, label: 'time checkpoint: last chance', ... },
+]
+
+ctx.on('agent/pre-step', async (payload, next) =&gt; {
+  const decision = await next()
+  if (decision.kind !== 'enter' || payload.signal?.aborted) return decision
+  const nudge = nudgeFor(payload.agent, Date.now())
+  if (nudge === undefined) return decision
+  return {
+    kind: 'enter',
+    messages: [
+      ...decision.messages,
+      createUserMessage({ content: [{ type: 'text', text: nudge.text }], ... }),
+    ],
+  }
+})</pre>
+        </div>
+        <div class="code-box">
+          <h4>新版 <code>546f020b/plugin/cordis.patch.yml</code> &amp; <code>daemon</code></h4>
+<pre># cordis.patch.yml（3 个官方包在 50 题实测触发 0 次）
+- insert:
+    - id: flashrsi-token-meter
+      name: '@deepseek-ai/dsh-token-meter'
+    - id: flashrsi-tool-result-pruner
+      name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+      config: { thresholdChars: 8192, headChars: 4096, tailChars: 1024 }
+    - id: flashrsi-compaction-basic
+      name: '@deepseek-ai/dsh-compaction-basic'
+      config: { thresholdRatio: 0.25, retainRatio: 0.12, maxTokens: 8192, auto: true }
+    - id: flashrsi-dsh-harness
+      name: '@local/flashrsi-dsh-harness'
+
+// index.js 中真正立功的 daemon 工具（Test 30 触发 6 次 / 4 题）
+child = spawn('/bin/bash', ['-lc', command], {
+  cwd, env: daemonEnv(), detached: true, stdio: ['ignore', fd, fd],
+})
+child.unref()</pre>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 4: FULL 30-TASK MATRIX                                        -->
+  <!-- ===================================================================== -->
+  <section id="sec-matrix" class="section">
+    <div class="section-head">
+      <h2>四、Test 30 全部 30 题逐题对比矩阵（旧轮 vs 新轮）</h2>
+      <span class="section-tag">21 共过 · 6 共挂 · 仅旧过 3 · 仅新过 0</span>
+    </div>
+
+    <details class="appendix-details" open>
+      <summary><span>30 题完整明细：旧轮 (<code>af10e6e5 → dd5d7509</code>) vs 新轮 (<code>7814c437 → 546f020b</code>)</span><span class="summary-hint">点击折叠 / 展开</span></summary>
+      <div class="table-wrap" style="margin-top:10px;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:205px">题目（30 题）</th>
+              <th style="width:175px">旧轮 基线 → 晋级 (<code>dd5d7509</code>)</th>
+              <th style="width:175px">新轮 基线 → 晋级 (<code>546f020b</code>)</th>
+              <th>核心差异与机制触发说明</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-diff"><td><strong>1. <code>db-wal-recovery</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">203s · 20c · 0.28M</div></td><td><span class="badge fail">1→0 FAIL</span> <span class="badge fail">-回退</span><div class="cell-sub">174s · 22c · 0.28M</div></td><td><strong>仅旧版过</strong>：新版第 1 步未备份直接开 <code>sqlite3</code> 致 WAL 被删，硬编水果数据判挂。</td></tr>
+            <tr class="row-diff"><td><strong>2. <code>make-mips-interpreter</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">714s · 51c · 3.18M · nudge×6</div></td><td><span class="badge fail">1→0 FAIL</span> <span class="badge warn">MT</span><div class="cell-sub">1085s · 100c · 12.73M</div></td><td><strong>仅旧版过</strong>：旧版 6 次止损催促于 51 轮收尾过关；新版无止损撞满 100 步且输入贵 4×。</td></tr>
+            <tr class="row-diff"><td><strong>3. <code>mteb-retrieve</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">220s · 22c · 0.28M</div></td><td><span class="badge fail">1→0 FAIL</span> <span class="badge fail">-回退</span><div class="cell-sub">498s · 28c · 0.91M</div></td><td><strong>仅旧版过</strong>：旧版走规范 query prompt 命中；新版编码歧义选错填 <code>HumanEval...</code>。</td></tr>
+            <tr class="row-fail"><td><strong>4. <code>caffe-cifar-10</code></strong></td><td><span class="badge fail">0→0 FAIL</span><div class="cell-sub">1057s · 38c · 0.76M · nudge×17</div></td><td><span class="badge fail">0→0 FAIL</span> <span class="badge warn">TO</span><div class="cell-sub">1214s · 41c · 1.73M · daemon×1</div></td><td>双挂：旧版 17 次催促在 17.6m 训完 500 轮仅踩 CMake 路径坑；新版超时未完。</td></tr>
+            <tr class="row-fail"><td><strong>5. <code>extract-moves-from-video</code></strong></td><td><span class="badge fail">0→0 FAIL</span><div class="cell-sub">1549s · 28c · 0.42M · nudge×14</div></td><td><span class="badge fail">0→0 FAIL</span> <span class="badge warn">MT</span><div class="cell-sub">1431s · 100c · 5.54M</div></td><td>双挂：旧版止损仅烧 0.42M；新版满步爆烧 5.54M（13.2×）。</td></tr>
+            <tr class="row-fail"><td><strong>6. <code>filter-js-from-html</code></strong></td><td><span class="badge fail">0→0 FAIL</span><div class="cell-sub">711s · 29c · 1.53M · nudge×4</div></td><td><span class="badge fail">0→0 FAIL</span><div class="cell-sub">491s · 33c · 2.31M</div></td><td>双挂：均挡 XSS 但误改干净 HTML。</td></tr>
+            <tr class="row-fail"><td><strong>7. <code>install-windows-3.11</code></strong></td><td><span class="badge fail">0→0 FAIL</span><div class="cell-sub">1156s · 32c · 0.48M · nudge×13</div></td><td><span class="badge fail">0→0 FAIL</span> <span class="badge warn">MT</span><div class="cell-sub">2768s · 100c · 5.39M</div></td><td>双挂：均缺多模态看图；旧版止损仅 0.48M，新版满步烧 5.39M（11.2×）且耗 46m。</td></tr>
+            <tr class="row-fail"><td><strong>8. <code>raman-fitting</code></strong></td><td><span class="badge fail">0→0 FAIL</span><div class="cell-sub">705s · 39c · 2.42M · nudge×5</div></td><td><span class="badge fail">0→0 FAIL</span><div class="cell-sub">614s · 46c · 2.84M</div></td><td>双挂：物理峰位拟合参数未达标。</td></tr>
+            <tr class="row-fail"><td><strong>9. <code>sam-cell-seg</code></strong></td><td><span class="badge fail">0→0 FAIL</span><div class="cell-sub">734s · 24c · 0.77M · nudge×4</div></td><td><span class="badge fail">0→0 FAIL</span> <span class="badge warn">MT</span><div class="cell-sub">3234s · 100c · 9.94M</div></td><td>双挂：旧版 24 轮止损 0.77M；新版满步耗 54m / 9.94M（12.9×）。</td></tr>
+            <tr><td><strong>10. <code>pypi-server</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">368s · 40c · 0.73M</div></td><td><span class="badge pass">0→1 PASS</span> <span class="badge pass">+翻转</span><div class="cell-sub">132s · 20c · 0.19M · daemon×1</div></td><td>双过：新版 <code>daemon</code> 救活基线挂题，且比旧版快 2.8×、省 74% 输入。</td></tr>
+            <tr><td><strong>11. <code>overfull-hbox</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">320s · 28c · 0.64M</div></td><td><span class="badge pass">0→1 PASS</span> <span class="badge pass">+翻转</span><div class="cell-sub">654s · 20c · 0.28M</div></td><td>双过：新版相对自身基线超时正翻转，但中途 1 次 PTY 卡满 295s 拉高墙钟。</td></tr>
+            <tr><td><strong>12. <code>qemu-startup</code></strong></td><td><span class="badge pass">0→1 PASS</span> <span class="badge pass">+翻转</span><div class="cell-sub">806s · 48c · 1.52M · nudge×9</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">804s · 53c · 2.60M · daemon×2</div></td><td>双过：旧版凭 <code>setsid -f</code> + 止损正翻转；新版凭 <code>daemon×2</code> 稳过。</td></tr>
+            <tr><td><strong>13. <code>git-multibranch</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">318s · 40c · 0.81M</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">761s · 19c · 0.22M · daemon×2</div></td><td>双过：新版仅 19 轮 / 0.22M，但两次普通命令触发 PTY 307s 卡死拉高耗时。</td></tr>
+            <tr><td><strong>14. <code>bn-fit-modify</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">308s · 36c · 0.48M</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">151s · 20c · 0.13M</div></td><td>双过：新版官方通道快 2.0×、省 73% 输入。</td></tr>
+            <tr><td><strong>15. <code>build-pov-ray</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">414s · 42c · 1.47M · nudge×1</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">423s · 43c · 0.95M</div></td><td>双过：耗时持平，新版输入省 35%。</td></tr>
+            <tr><td><strong>16. <code>cancel-async-tasks</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">402s · 29c · 1.37M · nudge×1</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">90s · 8c · 0.08M</div></td><td>双过：新版 8 轮速通（快 4.5×）。</td></tr>
+            <tr><td><strong>17. <code>chess-best-move</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">468s · 45c · 1.49M · nudge×1</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">679s · 42c · 1.48M</div></td><td>双过：新版中途 1 次 python 引擎命令卡满 307s。</td></tr>
+            <tr><td><strong>18. <code>circuit-fibsqrt</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">666s · 18c · 0.65M · nudge×1</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">255s · 9c · 0.27M</div></td><td>双过：新版 9 轮（快 2.6×）。</td></tr>
+            <tr><td><strong>19. <code>custom-memory-heap-crash</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">472s · 38c · 1.29M · nudge×1</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">197s · 17c · 0.25M</div></td><td>双过：新版快 2.4×、省 81% 输入。</td></tr>
+            <tr><td><strong>20. <code>dna-insert</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">445s · 16c · 0.65M · nudge×1</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">542s · 24c · 1.02M</div></td><td>双过：DSH 两轮均稳定攻克双边界移位。</td></tr>
+            <tr><td><strong>21. <code>feal-linear-cryptanalysis</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">277s · 15c · 0.49M</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">203s · 15c · 0.35M</div></td><td>双过：均 15 轮速破。</td></tr>
+            <tr><td><strong>22. <code>fix-git</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">60s · 8c · 0.04M</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">86s · 12c · 0.07M</div></td><td>双过：秒过。</td></tr>
+            <tr><td><strong>23. <code>headless-terminal</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">497s · 31c · 0.98M · nudge×1</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">211s · 16c · 0.29M</div></td><td>双过：新版快 2.4×、省 70% 输入。</td></tr>
+            <tr><td><strong>24. <code>openssl-selfsigned-cert</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">111s · 13c · 0.10M</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">55s · 9c · 0.03M</div></td><td>双过：新版 55s 秒过。</td></tr>
+            <tr><td><strong>25. <code>password-recovery</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">223s · 25c · 0.46M</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">95s · 12c · 0.20M</div></td><td>双过：新版快 2.3×。</td></tr>
+            <tr><td><strong>26. <code>path-tracing-reverse</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">646s · 46c · 4.03M · nudge×1</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">375s · 34c · 2.23M</div></td><td>双过：新版快 1.7×、省 45% 输入。</td></tr>
+            <tr><td><strong>27. <code>pytorch-model-recovery</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">243s · 17c · 0.29M</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">170s · 14c · 0.16M</div></td><td>双过：新版快 1.4×。</td></tr>
+            <tr><td><strong>28. <code>regex-log</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">231s · 20c · 0.38M</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">331s · 31c · 0.86M</div></td><td>双过。</td></tr>
+            <tr><td><strong>29. <code>rstan-to-pystan</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">705s · 44c · 1.14M · nudge×5</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">835s · 33c · 1.01M</div></td><td>双过：新版轮次更少。</td></tr>
+            <tr><td><strong>30. <code>sparql-university</code></strong></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">146s · 21c · 0.23M</div></td><td><span class="badge pass">1→1 PASS</span><div class="cell-sub">246s · 41c · 0.86M</div></td><td>双过。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 5: SYNTHESIS & ACTIONABLE NEXT STEPS                          -->
+  <!-- ===================================================================== -->
+  <section id="sec-next" class="section">
+    <div class="section-head">
+      <h2>五、如何融合两轮精华，做出更强的 DSH 演化闭环？</h2>
+      <span class="section-tag">1+1 &gt; 2 的四项具体落地建议</span>
+    </div>
+
+    <div class="callout good">
+      <strong>两轮实验其实各自证明了一半正确答案，合并起来就是下一版最强组合：</strong><br/>
+      1. <strong>融合两轮真生效机制（墙钟止损 + 脱离宿主 <code>daemon</code> + 官方 Key 高吞吐）</strong>：保留旧版 <code>dd5d7509</code> 的 <strong>6/11/13 分钟 <code>agent/pre-step</code> 墙钟 <code>user message</code> 止损钩子</strong>（并用 <code>fired</code> 集合修复重复提醒 Bug）+ 纯通用 9 条指南，同时吸收新版 <code>546f020b</code> 的 <strong>脱离宿主 <code>daemon</code> 工具</strong>——既能像新版在常规题上省 30% Token、用 <code>daemon</code> 稳过服务题，又能像旧版在 5 道长尾题上把 35.3M 压回 ~5.6M 并零回退保住 <code>make-mips-interpreter</code>。<br/>
+      2. <strong>在演化反馈中显式暴露「机制真实触发次数」</strong>：在每轮评测写入 <code>trajectories/</code> 的诊断摘要里自动统计新增钩子/官方插件的真实触发次数，让 Worker 一眼看穿 <code>compaction-basic (0/20)</code>、<code>max_tokens recovery (0/20)</code> 这类“空转摆设”，及时剪枝而不是继续堆叠。<br/>
+      3. <strong>给 DSH Worker 加上「提交前真实 <code>app-boot</code> 冒烟校验」</strong>：避免再次出现昨晚首跑 Step 1 因 <code>defineTool</code> 误写 <code>required: false</code> 导致 <code>JsonSchemaError</code> 0/20 白耗 1 步演化预算。<br/>
+      4. <strong>提示词防训练集过拟合约束 + Top 候选 2-trial 复核</strong>：在 <code>PROPOSE</code> 公共规则中明确禁止把训练集具体 API 签名（如 <code>density/support/n</code>）或单题语法写进全局指南，避免 Train 20 虚高（85%）却在 Test 30 失血（70%）。
+    </div>
+  </section>
+
+  <div class="footer-note">
+    DeepSeek Harness 两轮实验深度对比报告（2026-12-22）｜旧轮 <code>af10e6e5 → dd5d7509</code> vs 新轮 <code>7814c437 → 546f020b</code>｜全量数据来自原始轨迹与 Harbor 日志实测
+  </div>
+</div>
+
+<script>
+function toggleAllDetails() {
+  const all = Array.from(document.querySelectorAll('details.appendix-details'));
+  const anyClosed = all.some(d => !d.open);
+  all.forEach(d => d.open = anyClosed);
+  const btn = document.getElementById('toggleAllDetails');
+  if (btn) btn.textContent = anyClosed ? '收起全部折叠区' : '展开全部折叠区';
+}
+</script>
+</body>
+</html>

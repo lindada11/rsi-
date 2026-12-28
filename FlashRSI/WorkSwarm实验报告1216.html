@@ -1,0 +1,1044 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlashRSI｜WorkSwarm 与 MiniAgent 受控基线及 5-step Meta-Harness 对比实验报告（1216）</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #fbf8f1; --ink: #1b2925; --muted: #4b5d54; --rule: #d8dacf;
+  --teal: #126b5e; --rust: #9a482e; --blue: #48638e; --white: #fffefa; --dark: #1d352c;
+  --serif: "Iowan Old Style","Songti SC","Noto Serif CJK SC",Georgia,serif;
+  --body: "PingFang SC","Microsoft YaHei",sans-serif;
+  --mono: "SFMono-Regular",Consolas,monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.66 var(--body); }
+a { color: var(--teal); text-underline-offset: 3px; }
+a:hover { color: var(--rust); }
+:focus-visible { outline: 2px solid var(--rust); outline-offset: 4px; }
+p { margin: 0 0 .85em; }
+h1,h2,h3,h4,figure { margin: 0; }
+ul,ol { margin: 0 0 .85em; padding-left: 1.25em; }
+li { margin-bottom: .35em; }
+code { font: .86em var(--mono); background: #f0f2e9; padding: 1px 4px; border-radius: 3px; }
+pre { margin: 8px 0 10px; padding: 10px 12px; background: #f4f5ee; border: 1px solid var(--rule); border-radius: 4px; overflow: auto; font: 12px/1.55 var(--mono); color: var(--ink); }
+pre code { background: none; padding: 0; font-size: inherit; }
+.shell { width: min(1180px, calc(100% - 64px)); margin-inline: auto; }
+.mast { background: var(--dark); color: #fff9ec; }
+.top { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid #ffffff38; }
+.wordmark { font: 700 24px/1 var(--serif); }
+.top nav { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.top a { color: #daeadc; font-size: 13px; text-decoration: none; }
+.top a:hover { color: #fff9ec; text-decoration: underline; }
+.hero { padding: 33px 0 26px; }
+.kicker { color: var(--teal); font: 700 12px/1.5 var(--mono); letter-spacing: .09em; margin-bottom: .55rem; text-transform: uppercase; }
+.hero .kicker { color: #a9d7c9; }
+.hero time { white-space: nowrap; }
+h1 { font: 750 clamp(28px, 4.4vw, 48px)/1.16 var(--serif); letter-spacing: -.03em; }
+.intro { max-width: 880px; color: #d9e8df; margin: .8rem 0 0; }
+.chapter { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
+.subchapter { margin-top: 26px; padding-top: 22px; border-top: 1px dashed var(--rule); }
+.subchapter:first-of-type { margin-top: 18px; }
+h2 { font: 700 clamp(23px, 2.8vw, 33px)/1.22 var(--serif); letter-spacing: -.025em; margin-bottom: .55rem; }
+.subchapter > h3 { font: 700 clamp(18px, 2.1vw, 24px)/1.28 var(--serif); letter-spacing: -.015em; margin-bottom: .5rem; color: var(--dark); }
+.copy { max-width: 980px; color: var(--muted); }
+.badge { display: inline-block; padding: 1px 7px; border-radius: 3px; font: 700 11px/1.5 var(--mono); background: #e7ede8; color: var(--teal); }
+.badge-best { background: #f6e7e1; color: var(--rust); }
+.badge-blue { background: #e6ecf4; color: var(--blue); }
+
+/* 联合折线图主画板 */
+.hero-chart-card {
+  margin-top: 16px;
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--dark);
+  border-radius: 4px;
+  padding: 18px 20px 16px;
+  background: var(--white);
+}
+.hero-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+.hero-chart-head h3 { font: 700 20px/1.25 var(--serif); color: var(--dark); }
+.hero-chart-sub { font-size: 12px; color: var(--muted); }
+.combined-canvas { display: block; width: 100%; height: 320px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 10px 0 4px; list-style: none; color: var(--muted); font-size: 12px; }
+.legend li { display: inline-flex; align-items: center; gap: 7px; margin: 0; }
+.legend .swatch-line { display: inline-block; width: 20px; height: 2.5px; border-radius: 2px; }
+.legend .swatch-dot { display: inline-block; width: 8px; height: 8px; border-radius: 100%; }
+.legend .swatch-diamond { display: inline-block; width: 8px; height: 8px; border: 2px solid var(--rust); background: var(--white); transform: rotate(45deg); }
+.legend .swatch-dash { display: inline-block; width: 18px; height: 0; border-top: 1.5px dashed #8a948c; }
+
+/* 卡片与双列布局 */
+.runs-2 { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 14px; margin-top: 16px; }
+.failures { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; align-items: start; margin-top: 14px; }
+.failures-3 { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; align-items: start; margin-top: 14px; }
+.card { min-width: 0; border: 1px solid var(--rule); border-top: 3px solid var(--teal); border-radius: 4px; padding: 14px 16px; background: var(--white); }
+.card[data-target="workswarm"] { border-top-color: var(--blue); }
+.card[data-target="miniagent"] { border-top-color: var(--teal); }
+.run-title { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.run-title h3, .run-title h4 { font-size: 18px; line-height: 1.25; font-family: var(--body); font-weight: 700; }
+.origin,.benchmark,.route { color: var(--muted); font-size: 12px; }
+.benchmark { margin-bottom: .5rem; }
+.run-model { display: grid; grid-template-columns: 62px minmax(0,1fr); align-items: baseline; gap: 4px; font-size: 12px; margin: 0 0 2px; }
+.run-model span { color: var(--muted); }
+.run-model strong { overflow-wrap: anywhere; }
+.route { margin: 6px 0 9px; }
+.test-block { background: #f0f2e9; border: 1px solid #dce1d4; border-radius: 3px; padding: 8px 10px; margin-bottom: 10px; }
+.test-label { color: var(--muted); font-size: 11px; font-weight: 700; margin: 0 0 3px; }
+.final-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; margin: 0; }
+.score-item { display: inline-flex; gap: 4px; align-items: baseline; }
+.score-item small,.delta,.arrow { font-size: 11px; color: var(--muted); }
+.final-score strong { font: 700 17px/1.3 var(--mono); color: var(--teal); }
+.card[data-target="workswarm"] .final-score strong { color: var(--blue); }
+.run-note { color: var(--muted); font-size: 12.5px; margin: 0 0 8px; }
+
+.failure { padding: 15px 16px; border: 1px solid var(--rule); background: var(--white); border-radius: 4px; min-width: 0; }
+.failure h3, .failure h4 { font-size: 16px; margin-bottom: 6px; color: var(--ink); }
+.failure p, .failure li { color: var(--muted); font-size: 13px; }
+.failure strong { color: var(--ink); }
+.failure .paired-title { margin-top: 14px; }
+
+.callout { margin-top: 14px; padding: 14px 16px; border-left: 4px solid var(--rust); border-top: 1px solid var(--rule); border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--white); border-radius: 3px; }
+.callout-teal { border-left-color: var(--teal); }
+.callout-blue { border-left-color: var(--blue); }
+.callout h4 { font-size: 15px; margin-bottom: 5px; }
+.callout p { font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+.callout p:last-child { margin-bottom: 0; }
+
+details summary { cursor: pointer; color: var(--teal); font-size: 13px; font-weight: 700; }
+details[open] > summary { margin-bottom: 8px; }
+.round-overview { overflow: auto; margin: 12px 0 14px; border: 1px solid var(--rule); border-radius: 4px; background: var(--white); }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th,td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+thead th { background: #eaeee5; color: var(--muted); font-weight: 700; }
+tbody th { font-weight: 600; }
+.round-overview tbody tr:last-child > * { border-bottom: 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.chosen { color: var(--rust); font-weight: 700; }
+.pass-tag { color: var(--teal); font-weight: 700; }
+.fail-tag { color: var(--rust); font-weight: 700; }
+.blue-tag { color: var(--blue); font-weight: 700; }
+
+/* 20 题矩阵单元格样式 */
+.matrix-table td.cell, .matrix-table th.cell { text-align: center; font-family: var(--mono); font-size: 12px; padding: 5px 5px; white-space: nowrap; }
+.m-pass { color: var(--teal); font-weight: 700; background: #eef6f2; }
+.m-fail { color: #8c968e; }
+.m-err { color: var(--rust); font-weight: 700; background: #faece7; }
+.m-sep { border-left: 2px solid var(--rule); }
+.m-best-col { background: #f8f5ec; }
+
+.round-changes { display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 5px 10px; margin: 0 0 10px; font-size: 12.5px; }
+.round-changes dt { color: var(--muted); font-weight: 600; }
+.round-changes dd { margin: 0; overflow-wrap: anywhere; color: var(--ink); }
+.source-links { color: var(--muted); font-size: 12px; margin: 8px 0 0; overflow-wrap: anywhere; }
+.kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-top: 16px; }
+.kpi { border: 1px solid var(--rule); border-radius: 4px; background: var(--white); padding: 11px 13px; }
+.kpi small { display: block; color: var(--muted); font-size: 11px; font-weight: 700; margin-bottom: 3px; }
+.kpi strong { font: 700 20px/1.2 var(--mono); color: var(--dark); }
+.kpi span { display: block; color: var(--muted); font-size: 11.5px; margin-top: 3px; }
+
+footer { padding: 18px 0 30px; color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+
+@media (max-width: 1000px) {
+  .shell { width: calc(100% - 42px); }
+  .failures-3, .kpi-strip { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 720px) {
+  .shell { width: calc(100% - 30px); }
+  .top { flex-wrap: wrap; }
+  .hero { padding: 25px 0 18px; }
+  .chapter { padding: 22px 0; }
+  .runs-2,.failures,.failures-3,.kpi-strip { grid-template-columns: 1fr; }
+  .combined-canvas { height: 260px; }
+  .round-changes { grid-template-columns: 1fr; gap: 3px; }
+  .round-changes dd { margin-bottom: 5px; }
+}
+@media print {
+  .shell { width: 100%; }
+  .mast { background: white; color: black; }
+  .hero .intro,.hero .kicker { color: #232323; }
+  .top { display: none; }
+  .card,.failure,.hero-chart-card { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+
+<header class="mast"><div class="shell">
+  <div class="top">
+    <div class="wordmark">FlashRSI</div>
+    <nav aria-label="报告目录">
+      <a href="#sec-chart">训练折线对比</a>
+      <a href="#sec-baseline">1. 受控基线消融</a>
+      <a href="#sec-evolution">2. 5-step 演化分析</a>
+      <a href="#sec-matrix">3. 20 题通过矩阵</a>
+      <a href="#sec-telemetry">4. 模型吞吐与遥测</a>
+      <a href="#sec-findings">5. 结论与保留意见</a>
+      <a href="WorkSwarm%E5%AE%9E%E9%AA%8C%E6%8A%A5%E5%91%8A1206.html">1206 历史报告</a>
+      <a href="FlashRSI%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.html#plan">项目调研</a>
+    </nav>
+  </div>
+  <div class="hero">
+    <p class="kicker">META-HARNESS / TERMINAL-BENCH 2.0 · CONTROLLED COMPARISON · <time datetime="2026-12-15">2026-12-15</time> – <time datetime="2026-12-16">2026-12-16</time></p>
+    <h1>WorkSwarm 与 MiniAgent 受控基线及 5-step 收敛对比实验报告（1216）</h1>
+    <p class="intro">本报告记录 12 月 15–16 日在<strong>完全受控的离线预备环境（<code>agent-prepared</code> 20 题镜像）+ 官方 DeepSeek API</strong> 下完成的基线消融与 5-step Meta-Harness 对比实验。消除外网波动后，WorkSwarm 原生版、提示词对齐版与 MiniAgent 三组基线精准打平在 <strong>75%（15/20）</strong>；随后从完全相同的 75% 基线通过 <code>--fork-from</code> 续跑 5 步演化，<strong>WorkSwarm 在第 3 轮（Step 2）冲至 90%（18/20，+15pp，0 异常）</strong>，<strong>MiniAgent 最高止步 80%（16/20，+5pp）</strong>。</p>
+  </div>
+</div></header>
+
+<main class="shell">
+
+<!-- ===================================================================== -->
+<!-- 顶层核心可视化：双实验联合训练折线图                                    -->
+<!-- ===================================================================== -->
+<section id="sec-chart" class="chapter" aria-labelledby="sec-chart-title">
+  <p class="kicker">Overview · Joint Training Curve</p>
+  <h2 id="sec-chart-title">训练收敛折线图：WorkSwarm vs MiniAgent（同起点 75%，5-step 演化）</h2>
+  <p class="copy">两套实验使用完全一致的 20 题 Terminal-Bench 2.0 训练集（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">split-full-train.json</a>）、同一套 20 个离线预备任务镜像（<code>local/flashrsi-task-agent-prepared:*-v1</code>）、同一官方 DeepSeek Key（Target 均为 <code>DeepSeek-V4.1-Flash-1017</code> → <code>deepseek-flash</code>，Worker 均为 <code>DeepSeek-V4-Pro</code> → <code>deepseek-v4-pro</code>）、相同 <code>max_turns=100</code> 与 Harbor 5 并发，且均由各自已完成的 75% 官方基线通过 <code>--fork-from</code> 无损续跑 5 步。</p>
+
+  <!-- 关键指标概览条 -->
+  <div class="kpi-strip" role="region" aria-label="核心实验指标">
+    <div class="kpi">
+      <small>受控官方基线（3 组消融）</small>
+      <strong>75% / 75% / 75%</strong>
+      <span>WS 原生 · WS 对齐 · MiniAgent 全部 15/20 打平</span>
+    </div>
+    <div class="kpi">
+      <small>WorkSwarm 5-step 峰值</small>
+      <strong style="color:var(--blue)">90%（18/20）</strong>
+      <span>相对基线 +15pp（+3 题），Step 2 选中，0 异常</span>
+    </div>
+    <div class="kpi">
+      <small>MiniAgent 5-step 峰值</small>
+      <strong style="color:var(--teal)">80%（16/20）</strong>
+      <span>相对基线 +5pp（+1 题），Step 0 选中，后续停滞</span>
+    </div>
+    <div class="kpi">
+      <small>全过程 Target 异常题次</small>
+      <strong style="color:var(--rust)">1 vs 11</strong>
+      <span>WS 仅 1/120（0.8%）· MA 11/120（9.2%，多为 900s 超时）</span>
+    </div>
+  </div>
+
+  <!-- 联合对比大折线图 -->
+  <figure class="hero-chart-card">
+    <div class="hero-chart-head">
+      <h3>5-step Meta-Harness 训练集平均奖励对比曲线（20 题）</h3>
+      <span class="hero-chart-sub">横轴：轮次 0（官方 75% 基线）→ 轮次 1–5（演化 Step 0–4）｜纵轴：20 题通过率（%）</span>
+    </div>
+    <canvas id="joint-curve" class="combined-canvas" role="img" aria-label="WorkSwarm 与 MiniAgent 5-step Meta-Harness 联合训练曲线：WorkSwarm 依次为 75%、70%、85%、90%（选中）、70%、80%；MiniAgent 依次为 75%、80%（选中）、75%、75%、80%、70%。">
+      WorkSwarm: 75%, 70%, 85%, 90% (选中), 70%, 80%; MiniAgent: 75%, 80% (选中), 75%, 75%, 80%, 70%.
+    </canvas>
+    <ul class="legend">
+      <li><span class="swatch-line" style="background:var(--blue)"></span><span class="swatch-dot" style="background:var(--blue)"></span> <strong>WorkSwarm（原生 system_plugin）</strong>：75% → 70% → 85% → <strong>90%</strong> → 70% → 80%</li>
+      <li><span class="swatch-line" style="background:var(--teal)"></span><span class="swatch-dot" style="background:var(--teal)"></span> <strong>MiniAgent（完整代码可编辑）</strong>：75% → <strong>80%</strong> → 75% → 75% → 80% → 70%</li>
+      <li><span class="swatch-diamond"></span> 最终 Promote 选中版本（WS 轮次 3 = 90% · MA 轮次 1 = 80%）</li>
+      <li><span class="swatch-dash"></span> 共同基线参考线（75%）</li>
+    </ul>
+  </figure>
+
+  <!-- 两套实验并排摘要卡片 -->
+  <div class="runs-2">
+    <article class="card" data-target="workswarm">
+      <div class="run-title">
+        <h4>① WorkSwarm（原生 <code>minimal</code> + <code>system_plugin</code>）</h4>
+        <span class="badge badge-blue">胜出 · +15pp</span>
+      </div>
+      <p class="benchmark">Meta-Harness · Terminal-Bench 2.0 · 20 题训练集（<code>--fork-from</code> 续跑）</p>
+      <p class="run-model"><span>Target</span> <strong>DeepSeek-V4.1-Flash-1017（官方 <code>deepseek-flash</code>）</strong></p>
+      <p class="run-model"><span>Worker</span> <strong>Claude Code（官方 <code>deepseek-v4-pro</code>，Anthropic 路由）</strong></p>
+      <p class="run-model"><span>运行时</span> <strong><code>develop-1d342981dd-amd64</code> · 仅开放 <code>plugin/**</code></strong></p>
+      <p class="route">时间：12-15 22:53 → 12-16 03:21（4h28m）｜5 并发｜<code>agent-prepared</code></p>
+      <div class="test-block">
+        <p class="test-label">训练集选优结果 · 20 题（留出测试集待跑）</p>
+        <p class="final-score">
+          <span class="score-item"><small>基线</small><strong>75.0%（15/20）</strong></span>
+          <span class="arrow" aria-hidden="true">→</span>
+          <span class="score-item"><small>Step 2 选中</small><strong>90.0%（18/20）</strong></span>
+          <span class="delta">（+15.0 个百分点）</span>
+        </p>
+      </div>
+      <p class="run-note">Step 0 尝试长篇指引微降至 70%，Step 1 精简并锁定 <code>prompt.section/identity</code> 跃升至 85%，Step 2 补充评测接口与预算两条通用原则达 <strong>90%（18/20，0 异常）</strong>；Step 3 加 <code>turn.step</code> 动态施压回落至 70%，Step 4 撤回后回到 80%。</p>
+      <details>
+        <summary>逐轮评分明细与快照（WorkSwarm）</summary>
+        <table>
+          <thead><tr><th>轮次</th><th>步骤</th><th>分数</th><th>异常</th><th>快照 ID</th><th>决策</th></tr></thead>
+          <tbody>
+            <tr><th>0</th><td>Baseline</td><td>75.0% (15/20)</td><td>0</td><td><code>586f7a7500c8</code></td><td>初始种子</td></tr>
+            <tr><th>1</th><td>Step 0</td><td>70.0% (14/20)</td><td>0</td><td><code>9cf6e3aa33de</code></td><td>admit</td></tr>
+            <tr><th>2</th><td>Step 1</td><td>85.0% (17/20)</td><td>0</td><td><code>610a2ef60438</code></td><td>improved_best</td></tr>
+            <tr><th>3</th><td>Step 2</td><td class="chosen">90.0% (18/20)</td><td>0</td><td><code>cf826c85bed3</code></td><td class="chosen">最终 Promote</td></tr>
+            <tr><th>4</th><td>Step 3</td><td>70.0% (14/20)</td><td>1</td><td><code>323d414b55ec</code></td><td>admit</td></tr>
+            <tr><th>5</th><td>Step 4</td><td>80.0% (16/20)</td><td>0</td><td><code>1c23ce7ab264</code></td><td>admit</td></tr>
+          </tbody>
+        </table>
+      </details>
+      <p class="source-links">
+        <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">result.json</a> ·
+        <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">promote 决策</a> ·
+        <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">90% 胜出快照</a> ·
+        <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">配置</a>
+      </p>
+    </article>
+
+    <article class="card" data-target="miniagent">
+      <div class="run-title">
+        <h4>② MiniAgent（标准初始 Harness）</h4>
+        <span class="badge">止步 · +5pp</span>
+      </div>
+      <p class="benchmark">Meta-Harness · Terminal-Bench 2.0 · 20 题训练集（<code>--fork-from</code> 续跑）</p>
+      <p class="run-model"><span>Target</span> <strong>DeepSeek-V4.1-Flash-1017（官方 <code>deepseek-flash</code>）</strong></p>
+      <p class="run-model"><span>Worker</span> <strong>MiniAgent（官方 <code>deepseek-v4-pro</code>，OpenAI 路由）</strong></p>
+      <p class="run-model"><span>可改范围</span> <strong>完整代码 + 提示词 + 技能（<code>runtime/**</code>、<code>prompts/**</code>、<code>skills/**</code>）</strong></p>
+      <p class="route">时间：12-16 03:21 → 12-16 08:30（5h09m）｜5 并发｜<code>agent-prepared</code></p>
+      <div class="test-block">
+        <p class="test-label">训练集选优结果 · 20 题（留出测试集待跑）</p>
+        <p class="final-score">
+          <span class="score-item"><small>基线</small><strong>75.0%（15/20）</strong></span>
+          <span class="arrow" aria-hidden="true">→</span>
+          <span class="score-item"><small>Step 0 选中</small><strong>80.0%（16/20）</strong></span>
+          <span class="delta">（+5.0 个百分点）</span>
+        </p>
+      </div>
+      <p class="run-note">Step 0 修补 DSML 误解析、末轮工具禁用与 <code>extract.md</code> 占位符升至 80%；Step 1 重复生成了同一快照 <code>6b684617</code> 并测得 75%；Step 2–4 虽继续改动 <code>agent.py/editor.py/llm.py</code>，但反复受 <strong>900s 硬超时</strong> 拖累，最终锁定 80%。</p>
+      <details>
+        <summary>逐轮评分明细与快照（MiniAgent）</summary>
+        <table>
+          <thead><tr><th>轮次</th><th>步骤</th><th>分数</th><th>异常</th><th>快照 ID</th><th>决策</th></tr></thead>
+          <tbody>
+            <tr><th>0</th><td>Baseline</td><td>75.0% (15/20)</td><td>1</td><td><code>ef1a58964854</code></td><td>初始种子</td></tr>
+            <tr><th>1</th><td>Step 0</td><td class="chosen">80.0% (16/20)</td><td>3</td><td><code>6b6846170f79</code></td><td class="chosen">最终 Promote</td></tr>
+            <tr><th>2</th><td>Step 1</td><td>75.0% (15/20)</td><td>1</td><td><code>6b6846170f79</code></td><td>同快照复评</td></tr>
+            <tr><th>3</th><td>Step 2</td><td>75.0% (15/20)</td><td>2</td><td><code>26981c56c16a</code></td><td>admit</td></tr>
+            <tr><th>4</th><td>Step 3</td><td>80.0% (16/20)</td><td>1</td><td><code>fcde1ff6b65d</code></td><td>admit (平最佳)</td></tr>
+            <tr><th>5</th><td>Step 4</td><td>70.0% (14/20)</td><td>3</td><td><code>a7735c03cf61</code></td><td>admit</td></tr>
+          </tbody>
+        </table>
+      </details>
+      <p class="source-links">
+        <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">result.json</a> ·
+        <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">promote 决策</a> ·
+        <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">80% 胜出快照</a> ·
+        <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">配置</a>
+      </p>
+    </article>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 第 1 章：变量控制与受控基线消融                                         -->
+<!-- ===================================================================== -->
+<section id="sec-baseline" class="chapter" aria-labelledby="sec-baseline-title">
+  <p class="kicker">Section 01 · Controlled Baseline Ablation</p>
+  <h2 id="sec-baseline-title">1. 实验控制变量改造与基线消融：破除“WorkSwarm 基线更低”假象</h2>
+  <p class="copy">在 12 月 15 日上午之前的旧环境对比中，WorkSwarm 基线仅得 <strong>55%（11/20）</strong>，大幅落后于 MiniAgent 的 <strong>75%（15/20）</strong>。通过对多错 4 题的逐题轨迹归因，我们识别出外网波动是头号干扰项，因此先完成了两项基础设施改造，再做三组受控基线消融：</p>
+
+  <div class="failures">
+    <div class="failure">
+      <h4>基础设施改造 1 · 全 20 题共享 <code>agent-prepared</code> 离线镜像</h4>
+      <p>在原有 <code>verifier-prepared</code> 镜像之上派生构建全部 20 个 <code>local/flashrsi-task-agent-prepared:&lt;task&gt;-v1</code>（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">构建脚本</a>、<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">20 题网络审计</a>）：</p>
+      <ul>
+        <li>离线缓存放于 <code>/opt/flashrsi-agent</code>（含 PyPI wheels、HF 模型/数据集快照、CompCert 源码包、pyknotid 本地 git mirror、RCSB/FPbase/HF 本地回放服务），<strong>绝不向 <code>/app</code> 或 <code>/tmp/CompCert</code> 预置任务交付物</strong>；</li>
+        <li>容器全程关闭宿主机代理（<code>proxy=off</code>），未命中的公网 URL 快速失败而非卡死等待；5 个高网络依赖题在 <code>--network none</code> 烟雾测试中 5/5 通过；</li>
+        <li>WorkSwarm 与 MiniAgent 通过同一份 <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">task_images.yaml</a> 映射表运行。</li>
+      </ul>
+    </div>
+    <div class="failure">
+      <h4>基础设施改造 2 · Step 级暂停/续跑与基线无损 <code>--fork-from</code></h4>
+      <p>在 FlashRSI 核心调度器（<a href="https://github.com/RUC-NLPIR/FlashRSI/blob/42d2a30d36e307ed8dee9ebedefeb22b0f651362/flashrsi/algorithms/meta_harness/__init__.py">meta_harness/__init__.py</a>、<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">runner.py</a>）新增完整断点能力并通过 57 项单测验证：</p>
+      <ul>
+        <li>支持 <code>touch &lt;run_dir&gt;/PAUSE</code> 或 <code>SIGUSR1</code> 在当前步结束后优雅落盘 <code>paused.json</code>，再用 <code>--resume</code> 原地断点续跑；</li>
+        <li>支持 <code>--baseline-only</code> 单独产出基线目录，验收后再通过 <code>--fork-from &lt;baseline_dir&gt;</code> 复制 <code>snapshots/</code> 与 <code>00001-baseline.json</code>/<code>00002-scores.json</code> 跳过基线重跑直接进入 Step 0，同时完整保留原基线目录。</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 五组基线消融总表 -->
+  <div class="round-overview" role="region" tabindex="0" aria-label="五组基线消融结果总表">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">基线实验组</th>
+          <th scope="col">网络/镜像控制</th>
+          <th scope="col">API Key 来源</th>
+          <th scope="col">Target 与系统提示词</th>
+          <th scope="col" class="num">基线成绩</th>
+          <th scope="col">关键发现与来源</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">对照组 0（历史旧环境）</th>
+          <td>无 Agent 离线缓存</td>
+          <td>公司中转池</td>
+          <td>WorkSwarm 原生 vs MiniAgent</td>
+          <td class="num">55% vs 75%</td>
+          <td><code>build-cython-ext</code> 损失 613s、<code>count-dataset-tokens</code> 损失 504s，外网波动制造了 -20pp 假差距</td>
+        </tr>
+        <tr>
+          <th scope="row">消融组 A1（公司 Key · 对齐提示词）</th>
+          <td><code>agent-prepared</code></td>
+          <td>公司 Key 池</td>
+          <td>WorkSwarm（覆盖为 MiniAgent <code>system.md</code>）</td>
+          <td class="num">65% (13/20)</td>
+          <td>消除外网后立刻回升 +10pp（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">result.json</a>）</td>
+        </tr>
+        <tr>
+          <th scope="row">消融组 A2（公司 Key · MiniAgent）</th>
+          <td><code>agent-prepared</code></td>
+          <td>公司 Key 池</td>
+          <td>MiniAgent（<code>prompts/system.md</code>）</td>
+          <td class="num">70% (14/20)</td>
+          <td>与 A1 分差收敛至 1 题（5pp，17/20 题结论一致）（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">result.json</a>）</td>
+        </tr>
+        <tr>
+          <th scope="row">消融组 B1（官方 Key · 对齐提示词）</th>
+          <td><code>agent-prepared</code></td>
+          <td>官方 DeepSeek</td>
+          <td>WorkSwarm（隔离插件覆盖为 MiniAgent <code>system.md</code>）</td>
+          <td class="num pass-tag">75% (15/20)</td>
+          <td>耗时 52m，零中转报错；追平 MiniAgent（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">result.json</a>）</td>
+        </tr>
+        <tr>
+          <th scope="row">消融组 B2（官方 Key · MiniAgent）</th>
+          <td><code>agent-prepared</code></td>
+          <td>官方 DeepSeek</td>
+          <td>MiniAgent（<code>prompts/system.md</code>）</td>
+          <td class="num pass-tag">75% (15/20)</td>
+          <td>耗时 78m，1 题 900s 超时；作为 5-step MiniAgent 续跑起点（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">result.json</a>）</td>
+        </tr>
+        <tr>
+          <th scope="row">消融组 B3（官方 Key · WS 原生）</th>
+          <td><code>agent-prepared</code></td>
+          <td>官方 DeepSeek</td>
+          <td>WorkSwarm（原生 <code>SYSTEM_PROMPT</code> + 默认插件）</td>
+          <td class="num blue-tag">75% (15/20)</td>
+          <td><strong>耗时最短（49m22s）、20 题零异常</strong>，唯一在基线攻克 <code>winning-avg-corewars</code>；作为 5-step WorkSwarm 续跑起点（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">result.json</a>）</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout callout-teal">
+    <h4>基线消融结论：55% vs 75% 的历史分差并非源于系统提示词或框架劣势</h4>
+    <p>一旦用 <code>agent-prepared</code> 锁死外网变量并切至稳定的官方 DeepSeek API，<strong>WorkSwarm 使用自己的原生系统提示词即拿到 75%（15/20）</strong>，与「对齐 MiniAgent 提示词版（75%）」及「MiniAgent 本体（75%）」完全打平。因此后续 5-step 演化无需修改 WorkSwarm 默认提示词，直接以 <strong>B3（WS 原生 75%）vs B2（MiniAgent 75%）</strong> 作为严格公平的同一起跑线。</p>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 第 2 章：5-step 逐轮演化分析                                           -->
+<!-- ===================================================================== -->
+<section id="sec-evolution" class="chapter" aria-labelledby="sec-evolution-title">
+  <p class="kicker">Section 02 · Step-by-Step Evolution Analysis</p>
+  <h2 id="sec-evolution-title">2. 5-step 演化机制拆解：WorkSwarm 如何冲至 90%，MiniAgent 为何卡在 80%</h2>
+  <p class="copy">两套实验的搜索空间结构迥异：WorkSwarm 仅开放轻量 <code>plugin/**</code> 目录（2 个核心文件），MiniAgent 开放完整运行时代码与提示词（<code>runtime/*.py</code> + <code>prompts/*.md</code> + <code>skills/*.md</code>）。实测表明，在 5 步小预算演化中，<strong>高信噪比、聚焦挂载面与简洁原则的轻量插件搜索（WorkSwarm）反而远胜频繁改动重型运行时代码（MiniAgent）</strong>。</p>
+
+  <div class="failures">
+    <!-- WorkSwarm 演化剖析 -->
+    <div class="failure">
+      <h4>WorkSwarm 逐轮演化路径（75% → 70% → 85% → <span class="chosen">90%</span> → 70% → 80%）</h4>
+      <dl class="round-changes">
+        <dt>Step 0（70%）</dt>
+        <dd>快照 <code>9cf6e3aa</code>（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">Worker</a>）：首次发现种子的 <code>prompt.context</code> 仅作为低权重 user 补充块生效，于是把钩子迁移到 <code>prompt.section</code>（<code>name="identity"</code>）；但初版 <code>instructions.md</code> 过长（1,727 字符），虽修好 <code>large-scale-text-editing</code>、<code>sanitize-git-repo</code>，却拖累 <code>gcode-to-text</code>、<code>query-optimize</code>、<code>winning-avg-corewars</code> 回退。</dd>
+        <dt>Step 1（85%）</dt>
+        <dd>快照 <code>610a2ef6</code>（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">Worker</a>）：保留 <code>prompt.section/identity</code> 挂载面，将指引大幅蒸馏至 1,002 字符精简条目。立刻消除回退，并多攻克 <code>large-scale-text-editing</code>、<code>protein-assembly</code>、<code>sanitize-git-repo</code>（仅少 <code>winning-avg-corewars</code>），跃升至 <strong>17/20（85%）</strong>。</dd>
+        <dt class="chosen">Step 2（90% ★）</dt>
+        <dd>快照 <code>cf826c85</code>（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">Worker</a>）：在 Step 1 骨架上做外科手术式微调（1,346 字符，6 条通用原则），精准补上“独立评测环境严格匹配函数签名/返回类型”与“小步原型 + 保留 checkpoint 预算意识”，<strong>首次攻克 <code>adaptive-rejection-sampler</code>，保住全部其他 17 题，零异常冲上 18/20（90%）</strong>。</dd>
+        <dt>Step 3（70%）</dt>
+        <dd>快照 <code>323d414b</code>（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">Worker</a>）：试图攻克剩余 2 题（<code>make-doom-for-mips</code>、<code>winning-avg-corewars</code>），新增 <code>turn.step</code> 事件处理器（代码膨胀到 112 行）注入动态步数/预算横幅并施压“尽早落盘”，反而引发 4 题回退（<code>adaptive-rejection-sampler</code> 触发单轮输出上限，<code>large-scale-text-editing</code>、<code>protein-assembly</code>、<code>query-optimize</code> 失败）。<strong>与 1208 批次中加 <code>turn.step</code> 计数器导致回退的现象高度一致！</strong></dd>
+        <dt>Step 4（80%）</dt>
+        <dd>快照 <code>1c23ce7a</code>（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">Worker</a>）：主动移除 <code>turn.step</code> 回退回纯 <code>prompt.section/identity</code>（63 行），分数立刻反弹至 <strong>16/20（80%，0 异常）</strong>，验证了过度动态施压确实是 Step 3 回退的直接原因。</dd>
+      </dl>
+
+      <h4 class="paired-title">WorkSwarm 90% 胜出插件（<code>cf826c85</code>）核心设计</h4>
+      <p>仅修改 <code>extension.py</code>（57 行）与 <code>instructions.md</code>（6 条原则，无任何单题特化或硬编码路径）：</p>
+      <pre><code># plugin/prompt_guide/extension.py 核心钩子
+registrar.register_event_handler(
+    "prompt.section", append_guide, {"name": "identity"}, "user"
+)
+
+# plugin/prompt_guide/instructions.md 6 条通用原则摘要
+1. 先通读完整题目与验收标准，记清精确输出路径、格式与约束；
+2. 评分器在独立洁净环境直接调用入口函数，严格匹配函数名、参数顺序与返回类型/形状；
+3. 交付到精确目标路径并逐字节自检（大小写、首尾行、不改无关文件）；
+4. 写通用解而非针对样本或会话状态调参；
+5. 做好预算分配：快速单次原型在前、慢速全量校验在后，长构建后台运行并保留 checkpoint；
+6. 每条命令检查退出码与真实输出，按真实报错换思路而非盲目重试。</code></pre>
+    </div>
+
+    <!-- MiniAgent 演化剖析 -->
+    <div class="failure">
+      <h4>MiniAgent 逐轮演化路径（75% → <span class="chosen">80%</span> → 75% → 75% → 80% → 70%）</h4>
+      <dl class="round-changes">
+        <dt class="chosen">Step 0（80% ★）</dt>
+        <dd>快照 <code>6b684617</code>（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">Worker</a>）：改动 <code>runtime/agent.py</code>（1410 → 1535 行）、<code>prompts/system.md</code>、<code>prompts/extract.md</code>、<code>skills/main.md</code>。修复 DeepSeek DSML 工具标签被当纯文本吞掉的问题、解除末轮工具禁用、补全 <code>extract.md</code> 的 <code>{focus}/{chunk}</code> 占位符。多过 <code>nginx-request-logging</code> 与 <code>protein-assembly</code>，但 <code>gcode-to-text</code> 触发 900s 超时，净增 +1 至 <strong>16/20（80%）</strong>。</dd>
+        <dt>Step 1（75%）</dt>
+        <dd>快照 <code>6b684617</code>（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">Worker</a>）：Worker 耗时仅 1 分钟，基于种子重新生成了与 Step 0 <strong>哈希完全一致的快照</strong>，客观上构成一次无意复评：同一份代码在 <code>protein-assembly</code> 上翻面，分数从 80% 波动至 75%（<code>gcode-to-text</code> 再次 900s 超时）。</dd>
+        <dt>Step 2（75%）</dt>
+        <dd>快照 <code>26981c56</code>（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">Worker</a>）：进一步修改 <code>runtime/agent.py</code>（1560 行）与 <code>runtime/editor.py</code>，加入 <code>finish_reason=length</code> 截断工具调用恢复；但 <code>query-optimize</code> 与 <code>make-doom-for-mips</code> 双双 900s 超时，维持 <strong>15/20（75%）</strong>。</dd>
+        <dt>Step 3（80%）</dt>
+        <dd>快照 <code>fcde1ff6</code>（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">Worker</a>）：改动扩大至 6 个文件（含 <code>runtime/llm.py</code>，<code>agent.py</code> 增至 1584 行），增加达到轮次上限后最多 3 轮的受控 wrap-up 收尾阶段。重回 <strong>16/20（80%）</strong>（与 Step 0 打平，未刷新最佳；<code>large-scale-text-editing</code> 回退，<code>make-doom-for-mips</code> 仍 900s 超时）。</dd>
+        <dt>Step 4（70%）</dt>
+        <dd>快照 <code>a7735c03</code>（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">Worker</a>）：继续往 <code>agent.py</code>（1602 行）叠裸 <code>&lt;invoke&gt;</code> DSML 恢复与编辑器补丁，却在 <code>gcode-to-text</code>、<code>query-optimize</code>、<code>make-doom-for-mips</code> 上同时触发 3 例 900s 硬超时，跌至 <strong>14/20（70%）</strong>。</dd>
+      </dl>
+
+      <h4 class="paired-title">MiniAgent 停滞的三大直接原因</h4>
+      <ul>
+        <li><strong>900s 单题硬超时反复失分</strong>：全过程 120 题次中共出现 <strong>11 次异常（9 次为 <code>MiniAgent timed out after 900s</code>）</strong>，<code>make-doom-for-mips</code>（5/6 超时）、<code>gcode-to-text</code>（3/6 超时）、<code>query-optimize</code>（2/6 超时）几乎每轮都要吞掉 1–3 道题的分数上限；Worker 的 5 轮代码补丁始终未触及超时预算管理。</li>
+        <li><strong>搜索空间重且缺乏实测闭环</strong>：MiniAgent 每次改动跨越 4–6 个文件、修改上千行 <code>agent.py</code>，且 Worker 宿主机环境缺少 <code>openai</code> 依赖，只能做静态/合成检查，导致复杂补丁叠加后收益递减（Step 0 之后 4 轮均未超越 80%）。</li>
+        <li><strong>Worker 反思效率差距</strong>：MiniAgent Worker 5 轮累计消耗 <strong>3,160 万输入 tokens</strong>（是 WorkSwarm Claude Code Worker 1,085 万的 <strong>2.9 倍</strong>），却在 Step 1 出现了重复生成 Step 0 相同快照的低效探索。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 第 3 章：20 题全过程通过矩阵                                           -->
+<!-- ===================================================================== -->
+<section id="sec-matrix" class="chapter" aria-labelledby="sec-matrix-title">
+  <p class="kicker">Section 03 · Full 20-Task Matrix</p>
+  <h2 id="sec-matrix-title">3. 20 题全过程通过矩阵（240 题次全景）</h2>
+  <p class="copy">下表展示 WorkSwarm 与 MiniAgent 在全部 6 轮（<code>Base</code> + <code>S0–S4</code>）上的逐题结果。符号说明：<span class="pass-tag">✓</span> 校验通过（reward = 1.0），<span style="color:#8c968e;font-weight:700">·</span> 正常结束未通过，<span class="fail-tag">E</span> 运行异常或超时（MiniAgent 中绝大多数为 900s 超时）。带 <code>*</code> 列为各自最终 Promote 的胜出轮次。</p>
+
+  <div class="round-overview" role="region" tabindex="0" aria-label="20 题全过程通过矩阵">
+    <table class="matrix-table">
+      <thead>
+        <tr>
+          <th scope="col" rowspan="2">任务 ID（Terminal-Bench 2.0 Train）</th>
+          <th scope="colgroup" colspan="6" class="cell m-sep" style="color:var(--blue)">WorkSwarm（原生 75% → 90%）</th>
+          <th scope="colgroup" colspan="6" class="cell m-sep" style="color:var(--teal)">MiniAgent（75% → 80%）</th>
+          <th scope="col" rowspan="2" class="m-sep">本批次规律观察</th>
+        </tr>
+        <tr>
+          <th scope="col" class="cell m-sep">Base</th>
+          <th scope="col" class="cell">S0</th>
+          <th scope="col" class="cell">S1</th>
+          <th scope="col" class="cell m-best-col chosen">S2*</th>
+          <th scope="col" class="cell">S3</th>
+          <th scope="col" class="cell">S4</th>
+          <th scope="col" class="cell m-sep">Base</th>
+          <th scope="col" class="cell m-best-col chosen">S0*</th>
+          <th scope="col" class="cell">S1</th>
+          <th scope="col" class="cell">S2</th>
+          <th scope="col" class="cell">S3</th>
+          <th scope="col" class="cell">S4</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row"><code>adaptive-rejection-sampler</code></th>
+          <td class="cell m-sep m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-pass">✓</td><td class="cell m-err">E</td><td class="cell m-fail">·</td>
+          <td class="cell m-sep m-fail">·</td><td class="cell m-err">E</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td>
+          <td class="m-sep">WS Step 2 补充“严格匹配入口函数签名与返回类型”后成为全批唯一通过轮次</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>build-cython-ext</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">12/12 全过（<code>agent-prepared</code> 离线依赖彻底消除旧环境 613s 网络卡顿）</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>compile-compcert</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">12/12 全过（离线 CompCert 源码包与构建依赖稳定生效）</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>count-dataset-tokens</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">12/12 全过（离线 HF parquet 与 Qwen tokenizer 消除旧环境 504s 网络黑洞）</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>feal-differential-cryptanalysis</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">12/12 全过</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>fix-ocaml-gc</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">12/12 全过（MiniAgent 侧单题常耗时近 1 小时，是整体拖慢尾部的长尾题）</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>gcode-to-text</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-fail">·</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-err">E</td><td class="cell m-err">E</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-err">E</td>
+          <td class="m-sep">WS 5/6 稳定过；MiniAgent 在 S0/S1/S4 三度 900s 超时</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>git-leak-recovery</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">12/12 全过</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>hf-model-inference</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">12/12 全过</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>large-scale-text-editing</code></th>
+          <td class="cell m-sep m-fail">·</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-fail">·</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">WS S0–S2 连续攻克（修复“只在 <code>/tmp</code> 验证未落盘真文件”问题）</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>log-summary-date-ranges</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">12/12 全过</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>make-doom-for-mips</code></th>
+          <td class="cell m-sep m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td>
+          <td class="cell m-sep m-err">E</td><td class="cell m-err">E</td><td class="cell m-fail">·</td><td class="cell m-err">E</td><td class="cell m-err">E</td><td class="cell m-err">E</td>
+          <td class="m-sep">0/12 全挂（最难硬骨头；MiniAgent 5/6 触发 900s 超时）</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>multi-source-data-merger</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">12/12 全过</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>nginx-request-logging</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-fail">·</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">WS 6/6 全过；MiniAgent S0 起稳定修复（5/5）</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>polyglot-rust-c</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">12/12 全过</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>protein-assembly</code></th>
+          <td class="cell m-sep m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-fail">·</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-fail">·</td><td class="cell m-pass">✓</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-pass">✓</td><td class="cell m-fail">·</td>
+          <td class="m-sep">高方差波动题（需求存在隐含标签保留约定，WS S1/S2/S4 三度通过）</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>query-optimize</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-fail">·</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-fail">·</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-err">E</td><td class="cell m-pass">✓</td><td class="cell m-err">E</td>
+          <td class="m-sep">MiniAgent 在 S2/S4 两度 900s 超时</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>sanitize-git-repo</code></th>
+          <td class="cell m-sep m-fail">·</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">WS 仅基线未过，S0–S4 连续 5/5 稳定通过</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>sqlite-db-truncate</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td><td class="cell m-pass">✓</td>
+          <td class="m-sep">12/12 全过</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>winning-avg-corewars</code></th>
+          <td class="cell m-sep m-pass">✓</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td>
+          <td class="cell m-sep m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td><td class="cell m-fail">·</td>
+          <td class="m-sep">仅 WS 基线过 1 次；其余 11 次均因长时间搜索未落盘或胜率未达标失败</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 第 4 章：模型吞吐量、缓存命中率与运行时开销遥测                           -->
+<!-- ===================================================================== -->
+<section id="sec-telemetry" class="chapter" aria-labelledby="sec-telemetry-title">
+  <p class="kicker">Section 04 · Model Throughput &amp; Telemetry</p>
+  <h2 id="sec-telemetry-title">4. 模型吞吐量、缓存命中率与运行时开销遥测</h2>
+  <p class="copy">从两套实验全部 6 轮（基线 + 5 步演化，各 120 题次）的逐次 LLM 调用遥测中提取统计指标：WorkSwarm 取自轨迹内每条 <code>WorkSwarmModelCall</code>（119/120 题有完整逐次记录，共 <strong>2,891 次</strong>调用；1 题达输出上限无记录），MiniAgent 取自 <code>usage.model_calls</code>（110/120 题有完整记录，共 <strong>3,834 次</strong>调用；10 题 900s 超时未落盘明细，真实总消耗高于统计下界）。</p>
+
+  <div class="subchapter" aria-labelledby="sec-telemetry-target">
+    <h3 id="sec-telemetry-target">4.1 Target 模型（官方 <code>deepseek-flash</code>）吞吐量、延迟与 Token 全维对比</h3>
+    <div class="round-overview" role="region" tabindex="0" aria-label="Target 模型吞吐与全维遥测对比表">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">统计维度（各 6 轮 = 120 题次）</th>
+            <th scope="col" class="num">WorkSwarm（119 题 / 2,891 次）</th>
+            <th scope="col" class="num">MiniAgent（110 题 / 3,834 次）</th>
+            <th scope="col">差异解读</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">加权总输出吞吐量（<code>总 out / 总 LLM 耗时</code>）</th>
+            <td class="num">230.93 tok/s</td>
+            <td class="num">265.40 tok/s</td>
+            <td>主要受 API 运行时段影响（WS 晚间 21:35–03:21 vs MA 凌晨 03:21–08:30）</td>
+          </tr>
+          <tr>
+            <th scope="row">长输出有效吞吐（<code>out ≥ 500</code>，淡化 TTFT）</th>
+            <td class="num">236.98 tok/s（P50 243.9 / P90 302.2）</td>
+            <td class="num">275.23 tok/s（P50 270.4 / P90 345.1）</td>
+            <td>凌晨低谷时段官方解码吞吐高约 15%</td>
+          </tr>
+          <tr>
+            <th scope="row">短输出吞吐（<code>out &lt; 500</code>）</th>
+            <td class="num">179.54 tok/s（P50 195.3）</td>
+            <td class="num">206.18 tok/s（P50 207.3）</td>
+            <td>短回复受首字延迟（TTFT）占比影响更明显</td>
+          </tr>
+          <tr>
+            <th scope="row">总吞吐（<code>(in + out) / 总 LLM 耗时</code>）</th>
+            <td class="num">9,225.6 tok/s</td>
+            <td class="num">13,809.5 tok/s</td>
+            <td>含前缀缓存读取部分</td>
+          </tr>
+          <tr>
+            <th scope="row">单次 LLM 调用延迟（Mean / P50 / P90 / P99）</th>
+            <td class="num">5.98s / 2.32s / 12.93s / 55.80s</td>
+            <td class="num">4.27s / 1.50s / 8.61s / 46.60s</td>
+            <td>WS 单次生成更长（均 1,382 vs 1,132 tok），单步信息密度更高</td>
+          </tr>
+          <tr>
+            <th scope="row">单题平均 LLM 调用次数</th>
+            <td class="num blue-tag">24.29 次（P50 19 / P90 48）</td>
+            <td class="num">34.85 次（P50 23 / P90 94）</td>
+            <td><strong>WorkSwarm 单题少 30.3% 调用轮次</strong>，长尾轮次收敛更好</td>
+          </tr>
+          <tr>
+            <th scope="row">单题平均工具调用次数</th>
+            <td class="num blue-tag">28.92 次（P50 23）</td>
+            <td class="num">37.46 次（P50 28）</td>
+            <td>WS 合计 3,441 次（<code>bash</code> 3,350 + <code>read_file</code> 91）</td>
+          </tr>
+          <tr>
+            <th scope="row">总输入 Token（Input）与单题均值</th>
+            <td class="num blue-tag">155.59M（单题均 1.31M）</td>
+            <td class="num">221.52M（单题均 2.01M）</td>
+            <td><strong>WorkSwarm 单题省 35.1% 输入 token</strong></td>
+          </tr>
+          <tr>
+            <th scope="row">Prompt Cache 命中率（全 6 轮 / 正常轮）</th>
+            <td class="num">94.29%（正常轮 <strong>97.2%–97.9%</strong>）</td>
+            <td class="num pass-tag">98.28%（各轮 97.5%–98.8%）</td>
+            <td>WS 均值仅被 Step 3 <code>turn.step</code> 动态横幅拉低至 79.9%</td>
+          </tr>
+          <tr>
+            <th scope="row">未命中新输入 Token（Cache Miss）</th>
+            <td class="num">8.88M（5.71%）</td>
+            <td class="num">3.80M（1.72%）</td>
+            <td>WS Step 3 单轮即产生 5.63M 未命中，占全部 6 轮的 63.4%</td>
+          </tr>
+          <tr>
+            <th scope="row">总输出 Token（Output）与单题均值</th>
+            <td class="num blue-tag">3.99M（单题均 33.6K）</td>
+            <td class="num">4.34M（单题均 39.5K）</td>
+            <td><strong>WorkSwarm 单题省 14.9% 输出 token</strong></td>
+          </tr>
+          <tr>
+            <th scope="row">思考 Token 占比（Reasoning / Output）</th>
+            <td class="num">73.69%（2.94M / 3.99M）</td>
+            <td class="num">74.18%（3.22M / 4.34M）</td>
+            <td>两者思维链长度占比几乎一致（约 3/4 输出为思考过程）</td>
+          </tr>
+          <tr>
+            <th scope="row">首轮上下文大小（System + Tools + Task）</th>
+            <td class="num">2,113 tok（P50 2,082）</td>
+            <td class="num">1,815 tok（P50 1,756）</td>
+            <td>WS <code>minimal</code> 较 1206 Work 模式 14.6k 已大幅瘦身，仅比 MA 多 ~300 tok</td>
+          </tr>
+          <tr>
+            <th scope="row">单题 Harbor <code>agent_setup</code> 耗时</th>
+            <td class="num pass-tag">0.7s（P90 0.9s / max 1.1s）</td>
+            <td class="num">24.6s（P90 37.6s / max 63.4s）</td>
+            <td>WS 预构建运行时镜像比 MA 现场装 <code>uv</code>/venv 快 <strong>35 倍</strong></td>
+          </tr>
+          <tr>
+            <th scope="row">单题执行总墙钟与 LLM 等待时间</th>
+            <td class="num blue-tag">418.3s（其中 LLM 145.4s / 工具 235.4s）</td>
+            <td class="num">452.5s（其中 LLM 148.7s）</td>
+            <td>WS 单题 LLM 占 35%、工具执行占 56%；5 步总耗时比 MA 快 41 分钟</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="subchapter" aria-labelledby="sec-telemetry-worker">
+    <h3 id="sec-telemetry-worker">4.2 逐轮缓存命中率诊断与 Worker（<code>deepseek-v4-pro</code>）开销对比</h3>
+    <div class="failures">
+      <div class="failure">
+        <h4>关键发现 · WorkSwarm Step 3 动态横幅击穿 Prompt Cache</h4>
+        <p>逐轮对照 WorkSwarm 的缓存命中率与输出吞吐，直接定位出 Step 3（<code>323d414b</code>，得分 90% → 70%）的隐蔽工程代价：</p>
+        <div class="round-overview" role="region" tabindex="0" aria-label="WorkSwarm 逐轮缓存命中率与吞吐量">
+          <table>
+            <thead><tr><th>轮次</th><th class="num">调用数</th><th class="num">总输入</th><th class="num">缓存命中</th><th class="num">输出吞吐</th><th class="num">得分</th></tr></thead>
+            <tbody>
+              <tr><th>Base</th><td class="num">480</td><td class="num">29.47M</td><td class="num pass-tag">97.5%</td><td class="num">227.3 tok/s</td><td class="num">75%</td></tr>
+              <tr><th>Step 0</th><td class="num">496</td><td class="num">26.40M</td><td class="num pass-tag">97.4%</td><td class="num">235.1 tok/s</td><td class="num">70%</td></tr>
+              <tr><th>Step 1</th><td class="num">482</td><td class="num">25.96M</td><td class="num pass-tag">97.2%</td><td class="num">253.7 tok/s</td><td class="num">85%</td></tr>
+              <tr><th class="chosen">Step 2 ★</th><td class="num">472</td><td class="num">22.12M</td><td class="num pass-tag">97.9%</td><td class="num">195.5 tok/s</td><td class="num chosen">90%</td></tr>
+              <tr><th class="fail-tag">Step 3</th><td class="num">505</td><td class="num">28.03M</td><td class="num fail-tag">79.9%</td><td class="num">233.2 tok/s</td><td class="num fail-tag">70%</td></tr>
+              <tr><th>Step 4</th><td class="num">456</td><td class="num">23.60M</td><td class="num pass-tag">97.2%</td><td class="num">246.1 tok/s</td><td class="num">80%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>根因与设计原则：</strong>Step 3 通过 <code>turn.step</code> 把每步递增的预算横幅写进了前置 <code>identity</code> System Prompt，导致每一轮调用的提示前缀全部变化、<strong>KV Cache 被完全击穿</strong>（未命中输入暴增约 10 倍）；Step 4 撤回后命中率立刻恢复 97.2%。今后任何动态状态/倒计时提示都<strong>绝不可写入前置 System Prompt</strong>，应改放尾部消息或工具返回文本。</p>
+      </div>
+
+      <div class="failure">
+        <h4>Worker（<code>deepseek-v4-pro</code>）与时段负载实证</h4>
+        <div class="round-overview" role="region" tabindex="0" aria-label="Worker 模型统计对比">
+          <table>
+            <thead><tr><th>Worker 指标（5 步累计）</th><th class="num">WorkSwarm (Claude Code)</th><th class="num">MiniAgent Worker</th></tr></thead>
+            <tbody>
+              <tr><th>总轮次 / 调用数</th><td class="num">240 轮（均 48 / 步）</td><td class="num">259 次（均 51.8 / 步）</td></tr>
+              <tr><th>总输入 Token</th><td class="num blue-tag">10.84M（省 65.7%）</td><td class="num">31.60M</td></tr>
+              <tr><th>缓存命中率</th><td class="num">97.11%</td><td class="num">97.64%</td></tr>
+              <tr><th>总输出 Token</th><td class="num">154.8K</td><td class="num">192.8K（含 59.6% 思考）</td></tr>
+              <tr><th>总 API 耗时</th><td class="num">1,501.7s（~300s / 步）</td><td class="num">1,524.7s（~305s / 步）</td></tr>
+              <tr><th>平均输出吞吐</th><td class="num">103.11 tok/s</td><td class="num">126.45 tok/s</td></tr>
+              <tr><th>单轮候选轨迹体积</th><td class="num">8.5 – 9.9 MB（较 1206 缩 93%）</td><td class="num">3.7 – 5.0 MB</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>时段负载实证：</strong>WorkSwarm Worker 在晚间 22:53–00:41（Steps 0–2）吞吐为 <code>88.0–97.0 tok/s</code>，进入凌晨低谷 01:40–02:35（Steps 3–4）后立刻升至 <strong><code>124.5–129.6 tok/s</code></strong>，与 MiniAgent Worker 在凌晨 03:21–07:23 的 <strong><code>126.45 tok/s</code></strong> 完全持平；MiniAgent Target 同样从 20:11 基线的 <code>246.4 tok/s</code> 升至清晨 07:23 Step 4 的 <code>281.1 tok/s</code>。这证实两套框架本身并无 API 吞吐差异，纯属官方 API 晚间 vs 凌晨的自然负载波动。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 第 5 章：核心结论与方法论保留意见                                        -->
+<!-- ===================================================================== -->
+<section id="sec-findings" class="chapter" aria-labelledby="sec-findings-title">
+  <p class="kicker">Section 05 · Takeaways &amp; Caveats</p>
+  <h2 id="sec-findings-title">5. 核心结论与方法论保留意见</h2>
+
+  <div class="failures-3">
+    <div class="failure">
+      <h4>结论 1 · 外网控稳后，WorkSwarm 基线已完全追平</h4>
+      <p>历史 55% vs 75% 的差距基本由外网下载抖动与中转不稳定引起。统一 <code>agent-prepared</code> 离线镜像 + 官方 DeepSeek API 后，WorkSwarm 原生提示词、对齐提示词与 MiniAgent 三组均精准拿到 <strong>75%（15/20）</strong>，证明 WorkSwarm <code>minimal</code> 运行时本身并无基线劣势。</p>
+    </div>
+    <div class="failure">
+      <h4>结论 2 · <code>prompt.section/identity</code> + 精简原则是最有效杠杆</h4>
+      <p>对比 1208、1209 与本次 1216 三个独立 <code>minimal</code> 批次可见高度一致的规律：将简短、面向真实失败模式的通用规范注入 <code>prompt.section/identity</code> 能稳定把训练集推至 80%–90%；而叠加 <code>turn.step</code> 动态步数/强催促横幅在 1208 与 1216 中均触发显著回退（Step 3 90% → 70%）。</p>
+    </div>
+    <div class="failure">
+      <h4>结论 3 · MiniAgent 需优先解决 900s 超时天花板</h4>
+      <p>MiniAgent 虽开放全部运行时源码，但 5 轮演化集中在 DSML 解析、截断恢复与编辑器细节，未解决 <code>make-doom-for-mips</code> / <code>gcode-to-text</code> / <code>query-optimize</code> 反复撞 900s 硬超时的问题，导致最高分停在 80% 且轮间波动大。</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <h4>方法论保留意见与下一步建议（务必与结果一并阅读）</h4>
+    <p><strong>1. 尚未在 30 题留出测试集（test split）验证泛化性：</strong>本批 5-step 实验配置为 <code>split-full-train.json</code>（<code>train=20, test=0</code>）。从 MiniAgent 同一快照 <code>6b684617</code> 连续两轮跑出 80% 与 75% 可知，20 题单次评测存在约 <strong>±5%（±1 题）</strong> 采样方差；因此 WorkSwarm 90%（18/20）在训练集上具有显著优势，但真实泛化增益仍需在独立留出测试集上做配对评测确认。</p>
+    <p><strong>2. 离线受控实验口径需与原始公网实验分开汇报：</strong><code>agent-prepared</code> 镜像保证无网络抖动且未向 <code>/app</code> 预置任务答案，适用于公平对比框架与算法收敛性；对外汇报官方基准绝对分时，应明确标注“离线预备环境受控实验”。</p>
+    <p><strong>3. 推荐下一步：</strong>直接使用 WorkSwarm 胜出快照 <code>cf826c85bed3</code>、WorkSwarm 基线 <code>586f7a7500c8</code> 与 MiniAgent 胜出快照 <code>6b6846170f79</code> 在 30 题留出测试集上做同条件配对复测，验证 +15pp 训练集收益能有多少转化为留出集净增益。</p>
+  </div>
+
+  <p class="source-links" style="margin-top:14px">
+    <strong>完整原始档案入口：</strong>
+    <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">5-step 联合运行日志</a> ·
+    <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">WorkSwarm 轨迹目录</a> ·
+    <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">MiniAgent 轨迹目录</a> ·
+    <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">WS 原生基线日志</a> ·
+    <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">官方对齐基线日志</a> ·
+    <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">受控实验说明</a>
+  </p>
+</section>
+
+</main>
+
+<footer class="shell">
+  <span>FlashRSI · WorkSwarm &amp; MiniAgent 受控基线与 5-step Meta-Harness 对比报告（2026-12-16）</span>
+  <span><a href="WorkSwarm%E5%AE%9E%E9%AA%8C%E6%8A%A5%E5%91%8A1206.html">查看 1206 历史报告</a> · <a href="FlashRSI%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.html#plan">返回项目调研</a></span>
+</footer>
+
+<script>
+(function () {
+  const canvas = document.getElementById('joint-curve');
+  if (!canvas) return;
+
+  const rounds = [
+    { label: '0\nBaseline', shortLabel: '0 (基线)' },
+    { label: '1\nStep 0',   shortLabel: '1 (S0)' },
+    { label: '2\nStep 1',   shortLabel: '2 (S1)' },
+    { label: '3\nStep 2',   shortLabel: '3 (S2)' },
+    { label: '4\nStep 3',   shortLabel: '4 (S3)' },
+    { label: '5\nStep 4',   shortLabel: '5 (S4)' },
+  ];
+
+  const series = [
+    {
+      name: 'WorkSwarm',
+      color: '#48638e',
+      fill: 'rgba(72, 99, 142, 0.08)',
+      points: [
+        { score: 0.75, selected: false, text: '75%', dy: -16 },
+        { score: 0.70, selected: false, text: '70%', dy: 16 },
+        { score: 0.85, selected: false, text: '85%', dy: -14 },
+        { score: 0.90, selected: true,  text: '90% ★', dy: -16 },
+        { score: 0.70, selected: false, text: '70%', dy: 16 },
+        { score: 0.80, selected: false, text: '80%', dy: -14 },
+      ],
+    },
+    {
+      name: 'MiniAgent',
+      color: '#126b5e',
+      fill: 'rgba(18, 107, 94, 0.07)',
+      points: [
+        { score: 0.75, selected: false, text: '',     dy: 16 },
+        { score: 0.80, selected: true,  text: '80% ★', dy: -16 },
+        { score: 0.75, selected: false, text: '75%',  dy: 16 },
+        { score: 0.75, selected: false, text: '75%',  dy: 16 },
+        { score: 0.80, selected: false, text: '80%',  dy: -14 },
+        { score: 0.70, selected: false, text: '70%',  dy: 16 },
+      ],
+    },
+  ];
+
+  function drawJointChart() {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const width = rect.width;
+    const height = rect.height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(dpr, dpr);
+
+    const left = 52;
+    const right = width - 28;
+    const top = 26;
+    const bottom = height - 48;
+    const yMin = 0.60;
+    const yMax = 0.95;
+
+    const x = i => left + i * (right - left) / (rounds.length - 1);
+    const y = v => bottom - (v - yMin) * (bottom - top) / (yMax - yMin);
+
+    // 淡色网格线与 Y 轴刻度（60% ~ 95%，步长 5%）
+    ctx.font = '11px "SFMono-Regular", Consolas, monospace';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    for (let pct = 60; pct <= 95; pct += 5) {
+      const py = y(pct / 100);
+      ctx.beginPath();
+      ctx.strokeStyle = pct === 75 ? '#b4beb6' : '#e4e8df';
+      ctx.lineWidth = pct === 75 ? 1.2 : 1;
+      if (pct === 75) ctx.setLineDash([5, 4]);
+      else ctx.setLineDash([]);
+      ctx.moveTo(left, py);
+      ctx.lineTo(right, py);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = pct === 75 ? '#1d352c' : '#4b5d54';
+      ctx.fillText(pct + '%', left - 8, py);
+    }
+
+    // 75% 共同基线小注释
+    ctx.save();
+    ctx.font = '11px "PingFang SC", sans-serif';
+    ctx.fillStyle = '#6c7a71';
+    ctx.textAlign = 'right';
+    ctx.fillText('共同基线 75%', right - 4, y(0.75) - 9);
+    ctx.restore();
+
+    // 垂直淡辅助线与 X 轴刻度
+    ctx.font = '11px "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    rounds.forEach((r, i) => {
+      const px = x(i);
+      ctx.beginPath();
+      ctx.strokeStyle = '#eef1e9';
+      ctx.lineWidth = 1;
+      ctx.moveTo(px, top);
+      ctx.lineTo(px, bottom);
+      ctx.stroke();
+
+      ctx.fillStyle = '#4b5d54';
+      ctx.fillText(r.shortLabel, px, bottom + 16);
+    });
+    ctx.fillStyle = '#4b5d54';
+    ctx.font = '12px "PingFang SC", sans-serif';
+    ctx.fillText('Meta-Harness 训练试验轮次（0 = 官方受控基线，1–5 = 演化 Step 0–4）', (left + right) / 2, height - 10);
+
+    // 两条折线（先画线，再画点与标签，确保点与文字清晰不被压住）
+    series.forEach(s => {
+      ctx.beginPath();
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      s.points.forEach((pt, i) => {
+        const px = x(i), py = y(pt.score);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    });
+
+    // 数据点与标注
+    series.forEach(s => {
+      s.points.forEach((pt, i) => {
+        const px = x(i), py = y(pt.score);
+        ctx.beginPath();
+        if (pt.selected) {
+          ctx.moveTo(px, py - 6.5);
+          ctx.lineTo(px + 6.5, py);
+          ctx.lineTo(px, py + 6.5);
+          ctx.lineTo(px - 6.5, py);
+          ctx.closePath();
+          ctx.fillStyle = '#fffefa';
+          ctx.fill();
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = '#9a482e';
+          ctx.stroke();
+        } else {
+          ctx.arc(px, py, 4, 0, Math.PI * 2);
+          ctx.fillStyle = '#fffefa';
+          ctx.fill();
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = s.color;
+          ctx.stroke();
+        }
+
+        if (pt.text) {
+          ctx.font = pt.selected
+            ? '700 12px "SFMono-Regular", Consolas, monospace'
+            : '600 11px "SFMono-Regular", Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = pt.selected ? '#9a482e' : s.color;
+          const labelX = i === 0 ? px + 14 : (i === rounds.length - 1 ? px - 6 : px);
+          ctx.fillText(pt.text, labelX, py + pt.dy);
+        }
+      });
+    });
+
+    // 起点重合点特别标明“双线起点 75%”
+    ctx.font = '600 11px "PingFang SC", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#1d352c';
+    ctx.fillText('双线同起点 75%', x(0) + 10, y(0.75) + 17);
+  }
+
+  window.addEventListener('resize', drawJointChart);
+  window.addEventListener('beforeprint', drawJointChart);
+  drawJointChart();
+})();
+</script>
+</body>
+</html>

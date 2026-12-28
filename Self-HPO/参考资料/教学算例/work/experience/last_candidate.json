@@ -1,0 +1,33 @@
+{
+  "candidate": "c2_a1",
+  "avg": 50.0,
+  "promoted": false,
+  "regressed_vs_seed": [
+    "beta"
+  ],
+  "gained_vs_seed": [
+    "alpha"
+  ],
+  "mechanism": {
+    "act_marker": "ACT-DEMO",
+    "acted": {
+      "n": 1,
+      "cand_resolved": 1,
+      "seed_resolved": 0,
+      "gained": [
+        "alpha"
+      ],
+      "lost": []
+    },
+    "not_acted": {
+      "n": 1,
+      "cand_resolved": 0,
+      "seed_resolved": 1,
+      "gained": [],
+      "lost": [
+        "beta"
+      ]
+    }
+  },
+  "note": "mechanism.acted = tasks where the mechanism acted (its ACT_MARKER was recorded); on not_acted tasks the mechanism did not act, so gains and losses there mostly come from run-to-run sampling variation."
+}

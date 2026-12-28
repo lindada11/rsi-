@@ -1,0 +1,29 @@
+{
+ "run": "first-training",
+ "stop_reason": "completed all epochs",
+ "final_commit": "230e0f18ec314cd15ca0c0002e5899c0b0108bcb",
+ "final_tag": "first-training/final",
+ "tree": "/Users/jiuwen/work/wiki/docs/\u8c03\u7814\u6587\u6863/rsi\u8c03\u7814/Hermit/\u53c2\u8003\u8d44\u6599/\u5b98\u65b9\u6559\u5b66\u6837\u4f8b/trees/prompt-only",
+ "branch": "first-training",
+ "steps": 2,
+ "bootstrap": false,
+ "spending": {
+  "usd": {
+   "rollout": 0.0,
+   "evolver": 0.0
+  },
+  "tokens": {
+   "rollout": 0,
+   "evolver": 0
+  },
+  "unknown_cost_calls": 0,
+  "seconds": 2.1
+ },
+ "checkpoints": [
+  "first-training/ckpt-epoch-1"
+ ],
+ "finalize": "current adapter",
+ "warnings": [
+  "sandbox.enabled is false: what the Evolver starts runs unconfined; it can read anything on this machine, including the test split, and reach the network."
+ ]
+}

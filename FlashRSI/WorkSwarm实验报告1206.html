@@ -1,0 +1,1301 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlashRSI｜WorkSwarm 与 MiniAgent 实验对比及差距根因报告</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #fbf8f1; --ink: #1b2925; --muted: #4b5d54; --rule: #d8dacf;
+  --teal: #126b5e; --rust: #9a482e; --blue: #48638e; --white: #fffefa; --dark: #1d352c;
+  --serif: "Iowan Old Style","Songti SC","Noto Serif CJK SC",Georgia,serif;
+  --body: "PingFang SC","Microsoft YaHei",sans-serif;
+  --mono: "SFMono-Regular",Consolas,monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.66 var(--body); }
+a { color: var(--teal); text-underline-offset: 3px; }
+a:hover { color: var(--rust); }
+:focus-visible { outline: 2px solid var(--rust); outline-offset: 4px; }
+p { margin: 0 0 .85em; }
+h1,h2,h3,h4,figure { margin: 0; }
+ul,ol { margin: 0 0 .85em; padding-left: 1.25em; }
+li { margin-bottom: .35em; }
+.failure .paired-title { margin-top: 14px; }
+code { font: .86em var(--mono); background: #f0f2e9; padding: 1px 4px; border-radius: 3px; }
+pre { margin: 8px 0 10px; padding: 10px 12px; background: #f4f5ee; border: 1px solid var(--rule); border-radius: 4px; overflow: auto; font: 12px/1.55 var(--mono); color: var(--ink); }
+pre code { background: none; padding: 0; font-size: inherit; }
+.shell { width: min(1180px, calc(100% - 64px)); margin-inline: auto; }
+.mast { background: var(--dark); color: #fff9ec; }
+.top { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid #ffffff38; }
+.wordmark { font: 700 24px/1 var(--serif); }
+.top nav { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.top a { color: #daeadc; font-size: 13px; text-decoration: none; }
+.top a:hover { color: #fff9ec; text-decoration: underline; }
+.hero { padding: 33px 0 26px; }
+.kicker { color: var(--teal); font: 700 12px/1.5 var(--mono); letter-spacing: .09em; margin-bottom: .55rem; text-transform: uppercase; }
+.hero .kicker { color: #a9d7c9; }
+.hero time { white-space: nowrap; }
+h1 { font: 750 clamp(30px, 5vw, 54px)/1.14 var(--serif); letter-spacing: -.03em; }
+.intro { max-width: 820px; color: #d9e8df; margin: .8rem 0 0; }
+.chapter { padding: 30px 0 34px; border-bottom: 1px solid var(--rule); }
+.subchapter { margin-top: 26px; padding-top: 22px; border-top: 1px dashed var(--rule); }
+.subchapter:first-of-type { margin-top: 18px; }
+h2 { font: 700 clamp(24px, 3vw, 35px)/1.22 var(--serif); letter-spacing: -.025em; margin-bottom: .55rem; }
+.subchapter > h3 { font: 700 clamp(19px, 2.2vw, 25px)/1.28 var(--serif); letter-spacing: -.015em; margin-bottom: .5rem; color: var(--dark); }
+.batch-block { margin-top: 20px; }
+.batch-header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; margin-bottom: 8px; }
+.batch-header h4 { font: 700 18px/1.3 var(--serif); }
+.badge { display: inline-block; padding: 1px 7px; border-radius: 3px; font: 700 11px/1.5 var(--mono); background: #e7ede8; color: var(--teal); }
+.badge-best { background: #f6e7e1; color: var(--rust); }
+.badge-blue { background: #e6ecf4; color: var(--blue); }
+.copy { max-width: 960px; color: var(--muted); }
+.runs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; gap: 14px; }
+.runs-4 { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 14px; margin-top: 14px; }
+.card { min-width: 0; border: 1px solid var(--rule); border-top: 3px solid var(--teal); border-radius: 4px; padding: 13px 15px; background: var(--white); }
+.card[data-target="claude_code"] { border-top-color: var(--rust); }
+.card[data-target="workswarm"] { border-top-color: var(--blue); }
+.run-title { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
+.run-title h3, .run-title h4 { font-size: 18px; line-height: 1.25; font-family: var(--body); font-weight: 700; }
+.origin,.benchmark,.route { color: var(--muted); font-size: 12px; }
+.benchmark { margin-bottom: .55rem; }
+.run-model { display: grid; grid-template-columns: 56px minmax(0,1fr); align-items: baseline; gap: 4px; font-size: 12px; margin: 0 0 2px; }
+.run-model span { color: var(--muted); }
+.run-model strong { overflow-wrap: anywhere; }
+.route { margin: 6px 0 9px; }
+.test-block { background: #f0f2e9; border: 1px solid #dce1d4; border-radius: 3px; padding: 7px 9px; margin-bottom: 10px; min-height: 68px; }
+.test-label { color: var(--muted); font-size: 11px; font-weight: 700; margin: 0 0 3px; }
+.final-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 7px; margin: 0; }
+.score-item { display: inline-flex; gap: 4px; align-items: baseline; }
+.score-item small,.delta,.arrow { font-size: 11px; color: var(--muted); }
+.final-score strong { font: 700 16px/1.3 var(--mono); color: var(--teal); }
+.card[data-target="claude_code"] .final-score strong { color: var(--rust); }
+.card[data-target="workswarm"] .final-score strong { color: var(--blue); }
+.chart figcaption { font-size: 12px; font-weight: 700; }
+canvas { display: block; width: 100%; height: 175px; }
+.legend { display: flex; flex-wrap: wrap; gap: 5px 13px; padding: 0; margin: 0 0 9px; list-style: none; color: var(--muted); font-size: 11px; }
+.legend li { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.legend i { height: 7px; width: 7px; border-radius: 100%; background: var(--teal); }
+.legend .diamond { border: 1.5px solid var(--rust); border-radius: 0; background: var(--white); transform: rotate(45deg); }
+.run-note { color: var(--muted); font-size: 12px; margin: 0 0 7px; }
+details summary { cursor: pointer; color: var(--teal); font-size: 13px; font-weight: 700; }
+details[open] > summary { margin-bottom: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th,td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+thead th { background: #eaeee5; color: var(--muted); font-weight: 700; }
+tbody th { font-weight: 600; }
+.chosen { color: var(--rust); font-weight: 700; }
+.pass-tag { color: var(--teal); font-weight: 700; }
+.fail-tag { color: var(--rust); font-weight: 700; }
+.source-links { color: var(--muted); font-size: 12px; margin: 8px 0 0; overflow-wrap: anywhere; }
+.failures { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; align-items: start; }
+.failures-3 { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; align-items: start; margin-top: 12px; }
+.failure { padding: 15px; border: 1px solid var(--rule); background: var(--white); border-radius: 4px; min-width: 0; }
+.failure h3, .failure h4 { font-size: 16px; margin-bottom: 6px; color: var(--ink); }
+.failure p, .failure li { color: var(--muted); font-size: 13px; }
+.failure strong { color: var(--ink); }
+.failure-details .gridtable { overflow: auto; }
+.failure-details th:first-child { min-width: 128px; overflow-wrap: anywhere; }
+.failure-details td:nth-child(2) { min-width: 75px; }
+.callout { margin-top: 14px; padding: 14px 16px; border-left: 4px solid var(--rust); border-top: 1px solid var(--rule); border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--white); border-radius: 3px; }
+.callout-teal { border-left-color: var(--teal); }
+.callout h4 { font-size: 15px; margin-bottom: 5px; }
+.callout p { font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+.callout p:last-child { margin-bottom: 0; }
+.round-analysis { margin-top: 22px; }
+.round-analysis > h3, .round-analysis > h4 { font-size: 19px; margin-bottom: 6px; font-family: var(--serif); }
+.round-overview { overflow: auto; margin: 10px 0 14px; border: 1px solid var(--rule); border-radius: 4px; background: var(--white); }
+.round-overview table { min-width: 560px; }
+.round-overview tbody tr:last-child > * { border-bottom: 0; }
+.round-list { display: grid; gap: 9px; }
+.round-card h4 { margin: 0 0 5px; font-size: 15px; }
+.round-selected { font-size: 12px; margin-left: 7px; }
+.round-card p { margin-bottom: 6px; }
+.round-card .source-links { margin-bottom: 0; }
+.round-changes { display: grid; grid-template-columns: 120px minmax(0,1fr); gap: 5px 8px; margin: 0 0 12px; font-size: 12px; }
+.round-changes dt { color: var(--muted); font-weight: 600; }
+.round-changes dd { margin: 0; overflow-wrap: anywhere; color: var(--ink); }
+.archive-box { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 4px; background: #f6f4ec; }
+footer { padding: 16px 0 28px; color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 1000px) {
+  .shell { width: calc(100% - 42px); }
+  .runs, .failures-3 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 680px) {
+  .shell { width: calc(100% - 30px); }
+  .top { flex-wrap: wrap; }
+  .top nav { gap: 8px 14px; }
+  .hero { padding: 25px 0 18px; }
+  .chapter { padding: 22px 0; }
+  .runs,.runs-4,.failures,.failures-3 { grid-template-columns: 1fr; }
+  .card,.failure { padding-inline: 12px; }
+  .round-overview table { min-width: 0; }
+  .round-overview th,.round-overview td { padding-inline: 5px; }
+  .round-changes { grid-template-columns: 1fr; gap: 3px; }
+  .round-changes dd { margin-bottom: 5px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media print {
+  .shell { width: 100%; }
+  .mast { background: white; color: black; }
+  .hero .intro,.hero .kicker { color: #232323; }
+  .top { display: none; }
+  .card,.failure { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<header class="mast"><div class="shell">
+  <div class="top">
+    <div class="wordmark">FlashRSI</div>
+    <nav aria-label="报告目录">
+      <a href="#sec-1">1. 自己跑的实验</a>
+      <a href="#sec-1-1">1.1 WorkSwarm 实验</a>
+      <a href="#ws-1209">1209 minimal 模式批次</a>
+      <a href="#ws-1208">1208 minimal 模式批次</a>
+      <a href="#sec-1-2">1.2 复现官方实验</a>
+      <a href="#sec-2">2. 最优与官方/复现对比</a>
+      <a href="#sec-3">3. 差距分析结论</a>
+      <a href="#sec-4">12/14 WorkSwarm Target / MiniAgent Target</a>
+      <a href="FlashRSI%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.html#plan">项目调研</a>
+    </nav>
+  </div>
+  <div class="hero">
+    <p class="kicker">META-HARNESS / TERMINAL-BENCH 2.0 · <time datetime="2026-12-04">12 月 4 日</time>–<time datetime="2026-12-11">12 月 11 日</time></p>
+    <h1>WorkSwarm 实验记录与 MiniAgent 差距根因分析</h1>
+    <p class="intro">汇总本地运行的多批 WorkSwarm（<code>system_plugin</code> 模式）优化实验与 MiniAgent 官方配置复现实验，对齐公开基准与同源逐题轨迹，拆解 WorkSwarm 基线更低、优化后最高成绩仍低于 MiniAgent 的运行时与进化架构根因。</p>
+  </div>
+</div></header>
+
+<main class="shell">
+
+<!-- ===================================================================== -->
+<!-- 第 1 章：自己跑的实验                                                 -->
+<!-- ===================================================================== -->
+<section id="sec-1" class="chapter" aria-labelledby="sec-1-title">
+  <p class="kicker">Chapter 01 · Local Experiments</p>
+  <h2 id="sec-1-title">1. 自己跑的实验</h2>
+  <p class="copy">所有本地批次均基于 FlashRSI（基线提交 <code>42d2a30</code>）与相同的 Terminal-Bench 2.0 固定划分（<a href="https://github.com/RUC-NLPIR/FlashRSI/blob/42d2a30d36e307ed8dee9ebedefeb22b0f651362/examples/experiments/splits/terminalbench.json">20 道训练题 / 30 道留出测试题</a>），使用 <code>meta_harness</code> 算法（<code>selection_split: train</code>，<code>max_steps: 5</code>，Harbor 5 并发）完成训练选优与留出测试。</p>
+
+  <div class="gridtable round-overview" role="region" tabindex="0" aria-label="本地运行实验批次总表">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">批次与日期</th>
+          <th scope="col">优化目标 (Target)</th>
+          <th scope="col">提案器 (Worker)</th>
+          <th scope="col">训练基线 (20题)</th>
+          <th scope="col">训练最高 (20题)</th>
+          <th scope="col">留出测试集 (30题)</th>
+          <th scope="col">批次定位与关键变动</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row"><a href="#ws-1204">1204 首次实验</a></th>
+          <td>WorkSwarm (<code>agent.work.normal</code>)</td>
+          <td>Claude Code / DeepSeek-V4-Pro</td>
+          <td>35.0% (7/20)</td>
+          <td>70.0% (14/20)</td>
+          <td>63.33% → 63.33% (0pp)</td>
+          <td>打通 <code>system_plugin</code> 全流程；Worker 同时探索了 <code>prompt.section</code> 与 <code>tool.call</code> 钩子</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="#ws-1205">1205 代理透传复跑</a></th>
+          <td>WorkSwarm (<code>agent.work.normal</code>)</td>
+          <td>Claude Code / DeepSeek-V4-Pro</td>
+          <td>55.0% (11/20)</td>
+          <td>70.0% (14/20)</td>
+          <td>53.33% → 63.33% (+10pp)</td>
+          <td>精简 Worker 插件提示词；向容器透传宿主机下载代理，消除大部分 apt/pip 拉取超时</td>
+        </tr>
+        <tr>
+          <th scope="row">1205 网络重试中途批次</th>
+          <td>WorkSwarm (<code>agent.work.normal</code>)</td>
+          <td>Claude Code / DeepSeek-V4-Pro</td>
+          <td>55.0% (11/20)</td>
+          <td>75.0% (15/20)</td>
+          <td>中途因 Key 403/429 终止</td>
+          <td>加入 Harbor 网络故障自动补跑，第 2 轮触及 75%（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">轨迹记录</a>）</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="#ws-1206">1206 Key 切换与独立复测</a></th>
+          <td>WorkSwarm (<code>agent.work.normal</code>)</td>
+          <td>Claude Code / DeepSeek-V4-Pro</td>
+          <td>45.0% (9/20)</td>
+          <td class="chosen">75.0% (15/20)</td>
+          <td class="chosen">53.33% → 63.33% (+10pp)</td>
+          <td><strong>Work 模式当前最优完整批次</strong>；修复中转 Key 自动降级，0 补跑完成 60 题独立对照复测</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="#ws-1209">1209 minimal 模式实验</a></th>
+          <td>WorkSwarm (<code>system_plugin</code> · <code>minimal</code>)</td>
+          <td>Claude Code / DeepSeek-V4-Pro</td>
+          <td>60.0% (12/20)</td>
+          <td>80.0% (16/20)</td>
+          <td>50.00% → 56.67% (+6.67pp)</td>
+          <td><strong>minimal 模式第二批完整实验</strong>；同一种子快照，插件把指引注入 <code>identity</code> 段并附实时预算行；测试集净增 2 道</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="#ws-1208">1208 minimal 模式实验</a></th>
+          <td>WorkSwarm (<code>system_plugin</code> · <code>minimal</code>)</td>
+          <td>Claude Code / DeepSeek-V4-Pro</td>
+          <td>55.0% (11/20)</td>
+          <td>90.0% (18/20)</td>
+          <td>3 次配对复测：63.33% / 66.67% / 66.67%（基线 60.00% / 66.67% / 63.33%）</td>
+          <td><strong>minimal 模式首批完整训练</strong>；仅暴露 bash/read_file/skill_tool；插件读到宿主死线后实现实时倒计时，超时 5 → 1，第 5 轮 90% 入选；本轮测试中断后单独复测 3 次</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="#ma-1207">1207 复现官方 MiniAgent</a></th>
+          <td>MiniAgent (官方初始快照)</td>
+          <td>MiniAgent / DeepSeek-V4-Pro</td>
+          <td class="chosen">65.0% (13/20)</td>
+          <td class="chosen">85.0% (17/20)</td>
+          <td>受官方 API 402 余额耗尽中断</td>
+          <td><strong>同机复现官方配置</strong>；第 2 轮完成 5 项运行时代码级改进，训练分达 85%</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 1.1 WorkSwarm 的实验 -->
+  <div id="sec-1-1" class="subchapter" aria-labelledby="sec-1-1-title">
+    <h3 id="sec-1-1-title">1.1 WorkSwarm 的实验（<code>system_plugin</code> 模式）</h3>
+    <p class="copy">WorkSwarm 实验固定宿主运行时镜像（<code>local/flashrsi-workswarm-runtime:0.2.10-amd64</code>）、<code>agent.work.normal</code> 模式与 <code>DeepSeek-V4.1-Flash-1017</code> 模型，仅开放 <code>plugin/**</code> 目录供 Meta-Harness Worker 编辑系统插件包（初始种子快照 ID 均为 <code>a371a6ef...</code>，仅向 <code>identity</code> 提示词段追加一句回答风格提示）。按时间倒序记录三批 Work 模式完整实验，以及两批 <code>minimal</code> 模式实验（<a href="#ws-1209">1209</a> 与 <a href="#ws-1208">1208</a>：运行时镜像 <code>develop-b401d0b141</code>、仅暴露 bash/read_file/skill_tool 三个内置工具、种子快照 <code>586f7a75...</code> 改为向 <code>prompt.context</code> 追加同一句提示；1208 的模型经百炼中转路由，1209 经公司 Key 池中转）如下：</p>
+
+    <!-- 1209 批次（minimal 模式 · 公司 Key 池中转） -->
+    <div id="ws-1209" class="batch-block">
+      <div class="batch-header">
+        <h4>第五次完整实验（1209 · <code>minimal</code> 模式 · 公司 Key 池中转）</h4>
+        <span class="badge badge-blue">minimal 模式 · 训练 60% → 80% / 测试 50.00% → 56.67%</span>
+      </div>
+      <p class="copy">与 1208 同一种子快照、同一 <code>minimal</code> 模式配置，第 5 轮以 <strong>80%（16/20）</strong> 入选，比本批训练基线 <strong>60%（12/20）</strong> 高 20 个百分点；Agent 超时由 3 道降至 1 道，基线通过的 12 道题全部保住。随后在 30 道留出题上测试，选中版 <strong>56.67%（17/30）</strong>，基线 <strong>50.00%（15/30）</strong>，净增 2 道。</p>
+      <div class="failures">
+        <article class="card" data-target="workswarm">
+          <div class="run-title"><h4>1209 训练与测试结果</h4><span class="origin">本地运行</span></div>
+          <p class="benchmark">Meta-Harness · Terminal-Bench 2.0</p>
+          <p class="run-model"><span>Target</span> <strong>DeepSeek-V4.1-Flash-1017</strong></p>
+          <p class="run-model"><span>Worker</span> <strong>Claude Code（DeepSeek-V4-Pro）</strong></p>
+          <p class="route">minimal 模式 · 5 并发 · 20 道训练题 · 30 道测试题</p>
+          <div class="test-block">
+            <p class="test-label">测试集 · 30 题</p>
+            <p class="final-score"><span class="score-item"><small>基线</small><strong>50.00%（15/30）</strong></span><span class="arrow" aria-hidden="true">→</span><span class="score-item"><small>选中版</small><strong>56.67%（17/30）</strong></span><span class="delta">（+6.67 个百分点）</span></p>
+          </div>
+          <figure class="chart">
+            <figcaption>过程曲线 · 训练集平均任务奖励（20 题）</figcaption>
+            <canvas role="img" aria-label="1209 WorkSwarm 训练曲线，第 0 至 5 轮依次为 60%、60%、75%、70%、65%、80%，第 5 轮选中。">60%、60%、75%、70%、65%、80%</canvas>
+            <ul class="legend"><li><i></i> 基线与候选训练分</li><li><i class="diamond"></i> 第 5 轮选中（80%）</li></ul>
+          </figure>
+          <p class="run-note">第 2 轮 75% 为前四轮最高，第 3、4 轮回落至 70%、65%，第 5 轮升至 80% 入选。训练于 12 月 10 日 00:19 启动，08:46 五轮出分完毕，10:17 测试集出分；基线测试另起一次评测，12:14 出分。</p>
+          <details class="run-details"><summary>过程评分明细与来源</summary>
+            <table aria-label="1209 WorkSwarm 训练集逐轮评分">
+              <thead><tr><th scope="col">轮次</th><th scope="col">训练分</th><th scope="col">版本</th></tr></thead>
+              <tbody>
+              <tr data-score="0.6" data-selected="false"><th scope="row">0</th><td>60.00%（12/20）</td><td>初始版</td></tr>
+              <tr data-score="0.6" data-selected="false"><th scope="row">1</th><td>60.00%（12/20）</td><td>候选</td></tr>
+              <tr data-score="0.75" data-selected="false"><th scope="row">2</th><td>75.00%（15/20）</td><td>候选</td></tr>
+              <tr data-score="0.7" data-selected="false"><th scope="row">3</th><td>70.00%（14/20）</td><td>候选</td></tr>
+              <tr data-score="0.65" data-selected="false"><th scope="row">4</th><td>65.00%（13/20）</td><td>候选</td></tr>
+              <tr data-score="0.8" data-selected="true"><th scope="row">5</th><td>80.00%（16/20）</td><td class="chosen">最终选中</td></tr>
+              </tbody>
+            </table>
+            <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">训练分与选版记录</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">运行配置</a></p>
+          </details>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 5 轮 promote 决策</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 5 轮选中版训练轨迹</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">选中版测试轨迹</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">基线测试结果</a></p>
+        </article>
+        <div class="failure">
+          <h4>选中版本改了什么（快照 <code>f0e326e8</code>）</h4>
+          <dl class="round-changes">
+            <dt>事件处理器</dt>
+            <dd>未新增插件包（<code>manifest.json</code> 不变）。处理器由 1 个增为 2 个：保留种子的 <code>prompt.context</code>（每题一次，作为兜底），新增 <code>prompt.section</code>（匹配 <code>name="identity"</code>，每个模型步把同一段指引追加到 system prompt 的 <code>identity</code> 段末尾）。</dd>
+            <dt>实时预算行</dt>
+            <dd>从宿主环境变量 <code>FLASHRSI_CASE_TIMEOUT_SEC</code>、<code>FLASHRSI_CASE_MAX_TURNS</code>、<code>FLASHRSI_CASE_DEADLINE_MONOTONIC_NS</code> 计算，写成 “You have a hard time budget of N seconds, at most M turns, about K seconds remaining.”；剩余时间低于总额 90% 才显示倒计时，避免开头几轮出现“剩余等于总额”的噪声。</dd>
+            <dt>收尾提醒</dt>
+            <dd>剩余时间 ≤10% 或 ≤120 秒时，在预算行后追加 “You are almost out of time: write your current best result to the required path this turn, even if it is imperfect.”</dd>
+            <dt>工作规范</dt>
+            <dd><code>instructions.md</code> 由 1 行（“State the answer first…”）扩为 5 条（1,701 字符）：先读全题列出每个交付物、逐字复现规格、只保留要求的产物、长任务加 <code>timeout</code> 且禁止 <code>sleep</code> 轮询、收尾前逐项核对；末尾 <code>{budget}</code> 占位。</dd>
+          </dl>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 5 轮插件快照</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 5 轮 Worker 诊断轨迹</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">种子快照</a></p>
+
+          <h4 class="paired-title">逐题增减与超时变化（20 题）</h4>
+          <p>相对基线新增通过 <code>compile-compcert</code>（原为 2400s 超时）、<code>gcode-to-text</code>、<code>query-optimize</code>（原为产物未过），<strong>无回退</strong>；仍失败 <code>make-doom-for-mips</code>（900s 超时）与 <code>adaptive-rejection-sampler</code>、<code>winning-avg-corewars</code>、<code>protein-assembly</code>（均正常结束、产物未过）。Agent 超时 3 → 1。</p>
+          <p>需要保留的意见：<code>query-optimize</code> 在第 1、3、4 轮都因 verifier 900 秒超时被记为错误，第 2、5 轮才通过；<code>sanitize-git-repo</code>、<code>nginx-request-logging</code>、<code>polyglot-rust-c</code>、<code>count-dataset-tokens</code>、<code>large-scale-text-editing</code> 在各轮之间来回翻面，每个候选仅评估一次，80% 偏乐观。</p>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">训练基线逐题轨迹</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">选中版逐题轨迹</a></p>
+
+          <h4 class="paired-title">五轮候选的取舍</h4>
+          <p>第 1 轮（60%）把 4 条规范与一次性预算行写入 <code>prompt.context</code>；第 2 轮（75%）新增 <code>prompt.section</code> 每步注入并改为实时剩余时间；第 3 轮（70%）加入分级收尾提醒（剩余 30%、10%）和“只留要求产物”；第 4 轮（65%）新增 <code>tool.call</code> 处理器，检测 <code>sleep</code> 轮询并在工具返回里追加纠正提醒，相对上一轮回退 2 道；第 5 轮去掉 <code>tool.call</code>、把收尾提醒简化为单次（≤10% 或 ≤120 秒）后升至 80%。</p>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 1 轮 Worker</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 2 轮 Worker</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 3 轮 Worker</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 4 轮 Worker</a></p>
+
+          <h4 class="paired-title">测试集逐题增减（30 题）</h4>
+          <p>选中版新增通过 <code>bn-fit-modify</code>、<code>cancel-async-tasks</code>、<code>headless-terminal</code>、<code>overfull-hbox</code>（+4 道），回退 <code>db-wal-recovery</code>、<code>dna-insert</code>（-2 道），净增 2 道。</p>
+          <p>需要保留的意见：基线那次评测有 5 道题因容器实例错误（<code>No such exec instance</code>）报错，其中 <code>cancel-async-tasks</code> 在选中版通过，所以 +4 里有一部分是环境因素；选中版自身也有 7 道报错（4 道 1800s 超时、2 道容器 <code>exit -9</code>、<code>qemu-startup</code> 的 glibc ImportError）。</p>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">选中版测试逐题轨迹</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">基线测试逐题轨迹</a></p>
+
+          <h4 class="paired-title">中转链路与运行环境</h4>
+          <p>Target 与 Worker 均经公司 Key 池（gptplus5）由本地 <code>run_bailian.py</code> 中转站分配 key。其余与 1208 相同：种子快照 <code>586f7a75</code>、运行时镜像 <code>develop-b401d0b141</code>、5 并发、<code>verifier_retries</code> 用默认值 1。</p>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">运行配置</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">中转启动脚本</a></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1208 批次（minimal 模式） -->
+    <div id="ws-1208" class="batch-block">
+      <div class="batch-header">
+        <h4>第四次完整训练（1208 · <code>minimal</code> 模式 · 百炼中转 · 测试集 3 次配对复测）</h4>
+        <span class="badge badge-best">minimal 模式 · 训练最高 90% / 测试 63.33%–66.67%</span>
+      </div>
+      <p class="copy">同一种子快照经过五轮优化，第 5 轮以 <strong>90%（18/20）</strong> 入选，比本批训练基线 <strong>55%（11/20）</strong> 高 35 个百分点；Agent 超时由 5 道降至 1 道，基线通过的 11 道题全部保住。五轮训练结束后在 30 道留出题上评估种子快照时，宿主磁盘被 Docker 虚拟盘写满（<code>Docker.raw</code> 423 GB，剩余 151 MB），Docker Desktop 停止、容器全部被杀，本轮测试未出分；之后单独复测 3 次，选中版 19/30、20/30、20/30，对应基线 18/30、20/30、19/30。</p>
+      <div class="failures">
+        <article class="card" data-target="workswarm">
+          <div class="run-title"><h4>1208 训练结果（minimal 模式）</h4><span class="origin">本地运行</span></div>
+          <p class="benchmark">Meta-Harness · Terminal-Bench 2.0</p>
+          <p class="run-model"><span>Target</span> <strong>DeepSeek-V4.1-Flash-1017</strong></p>
+          <p class="run-model"><span>Worker</span> <strong>Claude Code（DeepSeek-V4-Pro）</strong></p>
+          <p class="route">minimal 模式 · 5 并发 · 20 道训练题 · 30 道测试题（单独复测）</p>
+          <div class="test-block">
+            <p class="test-label">训练集结果 · 20 题</p>
+            <p class="final-score"><span class="score-item"><small>训练基线</small><strong>55.00%（11/20）</strong></span><span class="arrow" aria-hidden="true">→</span><span class="score-item"><small>第 5 轮选中</small><strong>90.00%（18/20）</strong></span><span class="delta">（+35.00 个百分点）</span></p>
+          </div>
+          <div class="test-block">
+            <p class="test-label">测试集配对复测 · 30 题（12 月 11 日，3 并发 · 重试 3 · 原生内存）</p>
+            <p class="final-score"><span class="score-item"><small>基线</small><strong>63.33%（19/30）</strong></span><span class="arrow" aria-hidden="true">→</span><span class="score-item"><small>选中版</small><strong>66.67%（20/30）</strong></span><span class="delta">（+3.33 个百分点）</span></p>
+          </div>
+          <figure class="chart">
+            <figcaption>过程曲线 · 训练集平均任务奖励（20 题）</figcaption>
+            <canvas role="img" aria-label="1208 WorkSwarm 训练曲线，第 0 至 5 轮依次为 55%、65%、75%、70%、65%、90%，第 5 轮选中。">55%、65%、75%、70%、65%、90%</canvas>
+            <ul class="legend"><li><i></i> 基线与候选训练分</li><li><i class="diamond"></i> 第 5 轮选中（90%）</li></ul>
+          </figure>
+          <p class="run-note">第 2 轮 75% 为前四轮最高，第 3、4 轮回落至 70%、65%，第 5 轮升至 90% 入选。训练于 12 月 8 日 19:20 启动，12 月 9 日 07:53 五轮出分完毕。</p>
+          <details class="run-details"><summary>过程评分明细与来源</summary>
+            <table aria-label="1208 WorkSwarm 训练集逐轮评分">
+              <thead><tr><th scope="col">轮次</th><th scope="col">训练分</th><th scope="col">版本</th></tr></thead>
+              <tbody>
+              <tr data-score="0.55" data-selected="false"><th scope="row">0</th><td>55.00%（11/20）</td><td>初始版</td></tr>
+              <tr data-score="0.65" data-selected="false"><th scope="row">1</th><td>65.00%（13/20）</td><td>候选</td></tr>
+              <tr data-score="0.75" data-selected="false"><th scope="row">2</th><td>75.00%（15/20）</td><td>候选</td></tr>
+              <tr data-score="0.7" data-selected="false"><th scope="row">3</th><td>70.00%（14/20）</td><td>候选</td></tr>
+              <tr data-score="0.65" data-selected="false"><th scope="row">4</th><td>65.00%（13/20）</td><td>候选</td></tr>
+              <tr data-score="0.9" data-selected="true"><th scope="row">5</th><td>90.00%（18/20）</td><td class="chosen">最终选中</td></tr>
+              </tbody>
+            </table>
+            <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">训练分与选版记录</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">运行配置</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">启动配置</a></p>
+          </details>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 5 轮 promote 决策</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 5 轮选中版训练轨迹</a></p>
+        </article>
+        <div class="failure">
+          <h4>选中版本改了什么（快照 <code>d123ead2</code>）</h4>
+          <dl class="round-changes">
+            <dt>事件处理器</dt>
+            <dd>未新增插件包（<code>manifest.json</code> 不变）。处理器由 1 个换为 2 个：移除种子版的 <code>prompt.context</code>，改为 <code>prompt.section</code>（<code>identity</code> 段，每个模型步触发）与 <code>tool.call</code>（<code>bash</code>，每批工具调用触发）。</dd>
+            <dt>实时倒计时</dt>
+            <dd>从宿主环境变量 <code>FLASHRSI_CASE_DEADLINE_MONOTONIC_NS</code> 计算剩余秒数并写入 system prompt：&gt;300s 显示“约剩 Ns”，&lt;300s 提示收尾，&lt;120s 标 <code>URGENT</code> 要求立即落盘，≤0 要求结束。</dd>
+            <dt>bash 决策点提醒</dt>
+            <dd>某条命令阻塞 ≥60s 或距截止 &lt;120s 时，在该命令返回文本末尾追加 <code>[runtime] this bash call blocked the turn for ~75s; ~80s remain before the deadline.</code></dd>
+            <dt>工作规范</dt>
+            <dd><code>instructions.md</code> 由 1 行（“State the answer first…”）扩为 5 条：长命令加 <code>timeout</code> 并后台轮询、逐条核对验收标准并用 <code>cmp</code>/<code>sha256sum</code>/<code>diff</code> 验证、只保留要求的产物并逐字符转写、小步推进、工具说明。</dd>
+          </dl>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 5 轮插件快照</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 5 轮 Worker 诊断轨迹</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">种子快照</a></p>
+
+          <h4 class="paired-title">逐题增减与超时变化（20 题）</h4>
+          <p>相对基线新增通过 <code>compile-compcert</code>、<code>query-optimize</code>、<code>gcode-to-text</code>（原均为超时）与 <code>large-scale-text-editing</code>、<code>polyglot-rust-c</code>、<code>sanitize-git-repo</code>、<code>winning-avg-corewars</code>（原为产物未过），<strong>无回退</strong>；仍失败 <code>adaptive-rejection-sampler</code>（900s 超时，但 verifier 9 项已过 8 项）与 <code>make-doom-for-mips</code>（按时结束，首帧渲染过慢未产出 <code>frame.bmp</code>）。Agent 超时 5 → 1。</p>
+          <p>需要保留的意见：<code>winning-avg-corewars</code>、<code>gcode-to-text</code>、<code>protein-assembly</code>、<code>nginx-request-logging</code>、<code>polyglot-rust-c</code> 在各轮之间来回翻面，每个候选仅评估一次，90% 偏乐观（真实水平更可能在 75%–85%）；Worker 依据训练轨迹修订指引，存在轻微过拟合训练题的风险。</p>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">训练基线逐题轨迹</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">选中版逐题轨迹</a></p>
+
+          <h4 class="paired-title">五轮候选的取舍</h4>
+          <p>第 1 轮（65%）首次把指引与一次性剩余时间写入 <code>identity</code> 段；第 2 轮（75%）改为每步实时倒计时并针对逐字节转写、清理多余产物加规则；第 3 轮（70%）追加静态预算行，无增益；第 4 轮（65%）加 <code>turn.step</code> 步数计数器，过度施压使 <code>fix-ocaml-gc</code>、<code>sanitize-git-repo</code>、<code>gcode-to-text</code> 回退，被拒绝；第 5 轮拿掉计数器、新增 bash 决策点提醒后升至 90%。</p>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 1 轮 Worker</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 2 轮 Worker</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 3 轮 Worker</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 4 轮 Worker</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 4 轮拒绝决策</a></p>
+
+          <h4 class="paired-title">中转链路与同日两次中止</h4>
+          <p>Target 走百炼 token-plan（OpenAI 兼容），Worker 走 gptplus5（Anthropic 兼容），由本地 <code>run_bailian.py</code> 中转站按 5 个 sticky slot 分配 key。当日 15:46 首次启动直连百炼端点，基线 50%（10/20）且出现 3 道 <code>[181001]</code> API 流错误，进入 Worker 阶段后中止；18:28 第二次启动改走中转站，基线跑到 13/20 中止；19:20 第三次启动即本批完整训练。本批运行期间中转站仅在配额、限流、权限类错误时切换 key；12 月 8 日 20:40 起改为任何错误均切换 key（含 401、5xx、连接错误），对后续批次生效。</p>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">首次启动基线分数</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">中转启动脚本</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">中转站实现</a></p>
+
+          <h4 class="paired-title">测试集复测（3 批）</h4>
+          <p>本轮测试中断：五轮训练结束后，07:53 起按 <code>--baseline-snapshot</code> 参数在 30 道留出题上评估<strong>种子快照</strong>（非选中版），完成 5 道通过后，09:00 宿主磁盘写满、Docker Desktop 停止，剩余容器被杀（<code>CancelledError</code>），未产生有效测试分。之后选中版 <code>d123ead2</code> 与种子快照 <code>586f7a75</code> 在同一组 30 道留出题上单独复测 3 次，每次两版都跑完：</p>
+          <div class="gridtable" role="region" tabindex="0" aria-label="1208 测试集三次配对复测">
+            <table><thead><tr><th scope="col">复测</th><th scope="col">设置</th><th scope="col">基线 586f7a75</th><th scope="col">选中版 d123ead2</th><th scope="col">净增</th><th scope="col">报错题数（基线 / 选中）</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">12-09 上午</th><td>默认设置</td><td>60.00%（18/30）</td><td class="chosen">63.33%（19/30）</td><td>+1</td><td>6 / 4</td></tr>
+              <tr><th scope="row">12-09 下午</th><td>默认设置</td><td>66.67%（20/30）</td><td class="chosen">66.67%（20/30）</td><td>0</td><td>6 / 2</td></tr>
+              <tr><th scope="row">12-11 配对</th><td>3 并发 · 重试 3 · 原生内存</td><td>63.33%（19/30）</td><td class="chosen">66.67%（20/30）</td><td>+1</td><td>3 / 0</td></tr>
+            </tbody></table>
+          </div>
+          <p>逐题看，三次复测的涨跌互不相同：上午选中版多过 <code>chess-best-move</code>、<code>circuit-fibsqrt</code>、<code>rstan-to-pystan</code>，少过 <code>bn-fit-modify</code>、<code>dna-insert</code>；下午多过 <code>overfull-hbox</code>、<code>rstan-to-pystan</code>，少过 <code>make-mips-interpreter</code>、<code>mteb-retrieve</code>；12 月 11 日多过 <code>circuit-fibsqrt</code>、<code>install-windows-3.11</code>、<code>overfull-hbox</code>，少过 <code>dna-insert</code>、<code>sparql-university</code>。三次净增 +1、0、+1 道，远小于训练集上 55% → 90% 的涨幅。</p>
+          <p>需要保留的意见：三次复测的报错题数在 0–6 道之间（多为 1800s 超时与容器 <code>exit -9</code>，<code>qemu-startup</code> 固定因 runtime 镜像 glibc 报 ImportError），单次 1–2 题的差距落在同配置运行的波动范围内。</p>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">12-09 上午基线</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">12-09 上午选中版</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">12-09 下午基线</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">12-09 下午选中版</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">12-11 配对结果</a></p>
+        </div>
+      </div>
+
+      <details class="archive-box failure-details">
+        <summary>展开 1208 批次逐题核查归档（训练基线 9 题 · 选中版 2 题 · 五轮候选逐轮明细）</summary>
+        <div class="failures" style="margin-top:10px;">
+          <div class="failure">
+            <h4>1208 训练基线 · 9 道零分明细</h4>
+            <div class="gridtable" role="region" tabindex="0" aria-label="1208 训练基线的零分明细">
+              <table><thead><tr><th scope="col">题目</th><th scope="col">失败类型</th><th scope="col">核查结果</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">adaptive-rejection-sampler</a></th><td>Agent 超时</td><td>900s 到期，R 环境与实现文件缺失，9 项检查全未过。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">compile-compcert</a></th><td>Agent 超时</td><td>2400s 到期，缺少编译产物 <code>ccomp</code>。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">gcode-to-text</a></th><td>Agent 超时</td><td>900s 到期，缺少 <code>out.txt</code>。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">large-scale-text-editing</a></th><td>产物未通过</td><td>5 项检查通过 4 项，Vim 宏缺少要求的保存退出命令 <code>:wq</code>/<code>:x</code>。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">make-doom-for-mips</a></th><td>Agent 超时</td><td>900s 到期，缺少画面文件。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">polyglot-rust-c</a></th><td>产物未通过</td><td>输出目录多出 <code>main</code>、<code>cmain</code> 两个编译产物，不符合“仅含 <code>main.rs</code>”的要求。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">query-optimize</a></th><td>Agent 超时</td><td>900s 到期，6 项检查通过 2 项，缺少 SQL 文件。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">sanitize-git-repo</a></th><td>产物未通过</td><td>秘钥移除正确，但改动范围超出题目允许的文件。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">winning-avg-corewars</a></th><td>产物未通过</td><td>运行 37.8 分钟正常结束，缺少 <code>my_warrior</code> 文件。</td></tr>
+              </tbody></table>
+            </div>
+          </div>
+          <div class="failure">
+            <h4>1208 选中版 · 2 道零分明细</h4>
+            <div class="gridtable" role="region" tabindex="0" aria-label="1208 选中版的零分明细">
+              <table><thead><tr><th scope="col">题目</th><th scope="col">失败类型</th><th scope="col">核查结果</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">adaptive-rejection-sampler</a></th><td>Agent 超时</td><td>900s 到期；verifier 9 项检查通过 8 项，仅 <code>test_can_generate_standard_distribution_samples</code> 未过（基线为 0/9）。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">make-doom-for-mips</a></th><td>产物未通过</td><td>30.6 分钟正常结束；verifier 执行虚拟机超时且 <code>/tmp/frame.bmp</code> 未产出（Agent 自述首帧渲染过慢）。</td></tr>
+              </tbody></table>
+            </div>
+          </div>
+        </div>
+        <div class="gridtable round-overview" style="margin-top:12px;" role="region" tabindex="0" aria-label="1208 五轮候选错题总览">
+          <table>
+            <thead><tr><th scope="col">1208 训练轮次</th><th scope="col">正式训练分</th><th scope="col">Agent/Verifier 超时</th><th scope="col">产物未通过</th><th scope="col">相对上一轮增减</th><th scope="col">轨迹归档</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">第 1 轮</th><td>13/20（65%）</td><td>2</td><td>5</td><td>新增 <code>compile-compcert</code>、<code>query-optimize</code>、<code>sanitize-git-repo</code>、<code>winning-avg-corewars</code>；回退 <code>nginx-request-logging</code>、<code>protein-assembly</code></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">00004-candidate.json</a></td></tr>
+              <tr><th scope="row">第 2 轮</th><td>15/20（75%）</td><td>3</td><td>2</td><td>新增 <code>gcode-to-text</code>、<code>nginx-request-logging</code>、<code>polyglot-rust-c</code>；回退 <code>query-optimize</code>（<code>VerifierTimeoutError</code>）</td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">00007-candidate.json</a></td></tr>
+              <tr><th scope="row">第 3 轮</th><td>14/20（70%）</td><td>3</td><td>3</td><td>无新增；回退 <code>winning-avg-corewars</code></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">00010-candidate.json</a></td></tr>
+              <tr><th scope="row">第 4 轮</th><td>13/20（65%）</td><td>1</td><td>6</td><td>新增 <code>query-optimize</code>、<code>winning-avg-corewars</code>；回退 <code>fix-ocaml-gc</code>、<code>gcode-to-text</code>、<code>sanitize-git-repo</code></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">00013-candidate.json</a></td></tr>
+              <tr><th scope="row">第 5 轮（选中）</th><td>18/20（90%）</td><td>1</td><td>1</td><td>新增 <code>fix-ocaml-gc</code>、<code>gcode-to-text</code>、<code>large-scale-text-editing</code>、<code>protein-assembly</code>、<code>sanitize-git-repo</code>；无回退</td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">00016-candidate.json</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+
+    <!-- 1206 批次 -->
+    <div id="ws-1206" class="batch-block">
+      <div class="batch-header">
+        <h4>第三次完整实验（1206 · 修复 Key 切换后复跑 + 独立测试复测）</h4>
+        <span class="badge badge-best">WorkSwarm 最优批次 · 训练最高 75% / 测试 63.33%</span>
+      </div>
+      <p class="copy">同一初始 Snapshot 经过五轮优化，第 4 轮以 <strong>75%（15/20）</strong> 入选，比本批训练基线 <strong>45%（9/20）</strong> 高 30 个百分点。随后在零补跑条件下独立复测同一组 30 道留出测试题，选中版由基线的 <strong>53.33%（16/30）</strong> 提升至 <strong>63.33%（19/30）</strong>，净增通过 3 道。</p>
+      <div class="failures">
+        <article class="card" data-target="workswarm">
+          <div class="run-title"><h4>1206 训练与测试结果</h4><span class="origin">本地最优</span></div>
+          <p class="benchmark">Meta-Harness · Terminal-Bench 2.0</p>
+          <p class="run-model"><span>Target</span> <strong>DeepSeek-V4.1-Flash-1017</strong></p>
+          <p class="run-model"><span>Worker</span> <strong>Claude Code（DeepSeek-V4-Pro）</strong></p>
+          <p class="route">Work 模式 · 5 并发 · 20 道训练题 · 30 道测试题</p>
+          <div class="test-block">
+            <p class="test-label">测试集独立复测 · 30 题</p>
+            <p class="final-score"><span class="score-item"><small>基线</small><strong>53.33%（16/30）</strong></span><span class="arrow" aria-hidden="true">→</span><span class="score-item"><small>选中版</small><strong>63.33%（19/30）</strong></span><span class="delta">（+10.00 个百分点）</span></p>
+          </div>
+          <figure class="chart">
+            <figcaption>过程曲线 · 训练集平均任务奖励（20 题）</figcaption>
+            <canvas role="img" aria-label="1206 WorkSwarm 训练曲线，第 0 至 5 轮依次为 45%、60%、65%、65%、75%、60%，第 4 轮选中。">45%、60%、65%、65%、75%、60%</canvas>
+            <ul class="legend"><li><i></i> 基线与候选训练分</li><li><i class="diamond"></i> 选中版本</li></ul>
+          </figure>
+          <p class="run-note">第 4 轮达到最高训练分 75%，第 5 轮回落至 60%。独立测试复测于 12 月 6 日 12:21（选中版）与 14:32（基线）出分。</p>
+          <details class="run-details"><summary>过程评分明细与来源</summary>
+            <table aria-label="1206 WorkSwarm 训练集逐轮评分">
+              <thead><tr><th scope="col">轮次</th><th scope="col">训练分</th><th scope="col">版本</th></tr></thead>
+              <tbody>
+              <tr data-score="0.45" data-selected="false"><th scope="row">0</th><td>45.00%（9/20）</td><td>初始版</td></tr>
+              <tr data-score="0.6" data-selected="false"><th scope="row">1</th><td>60.00%（12/20）</td><td>候选</td></tr>
+              <tr data-score="0.65" data-selected="false"><th scope="row">2</th><td>65.00%（13/20）</td><td>候选</td></tr>
+              <tr data-score="0.65" data-selected="false"><th scope="row">3</th><td>65.00%（13/20）</td><td>候选</td></tr>
+              <tr data-score="0.75" data-selected="true"><th scope="row">4</th><td>75.00%（15/20）</td><td class="chosen">最终选中</td></tr>
+              <tr data-score="0.6" data-selected="false"><th scope="row">5</th><td>60.00%（12/20）</td><td>候选</td></tr>
+              </tbody>
+            </table>
+            <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">训练分与选版记录</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">运行配置</a></p>
+          </details>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">基线测试结果</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">选中版测试结果</a></p>
+        </article>
+        <div class="failure">
+          <h4>选中版本改了什么（快照 <code>2f168f45</code>）</h4>
+          <p>本批五轮候选均未新增其他事件钩子，全部围绕 <code>prompt.section</code> 的 <code>identity</code> 段迭代 <code>instructions.md</code>（扩充至 3,507 字符、8 条执行守则）：要求产物一旦存在立即停止提交、精确核对输出路径与格式、先在小样本开发后跑全量、后台长任务用 <code>setsid</code> 脱离会话并只做短轮询、限制盲目搜索轮数。</p>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 4 轮插件快照</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 4 轮 Worker 诊断轨迹</a></p>
+
+          <h4 class="paired-title">中转链路与零补跑复测</h4>
+          <p>训练期间 Key #3 触发 <code>403</code> 后自动切至 Key #6，Key #4 触发 <code>429</code> 时由官方备用 Key #7 接续推理；两组独立测试复测共完成 60 道题，补跑次数为 0。</p>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">训练中转与补跑日志</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">测试复测日志</a></p>
+
+          <h4 class="paired-title">测试集逐题增减（30 题）</h4>
+          <p>15 道两版均通过，10 道两版均失败。选中版新增通过 <code>circuit-fibsqrt</code>、<code>overfull-hbox</code>、<code>pypi-server</code>、<code>regex-log</code>（+4 道），但 <code>fix-git</code> 由通过变为失败（-1 道）；<code>caffe-cifar-10</code> 在选中版因并发编译触发容器内存强杀（<code>exit -9</code>）；基线的 <code>install-windows-3.11</code> 虽获 verifier <code>1.0</code> 分，但因跑满 100 轮上限按规则计 <code>0</code> 分。</p>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">基线测试逐题轨迹</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">选中版测试逐题轨迹</a></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1205 批次 -->
+    <div id="ws-1205" class="batch-block">
+      <div class="batch-header">
+        <h4>第二次完整实验（1205 · 容器代理透传与 Worker 提示词改版）</h4>
+        <span class="badge badge-blue">训练 55% → 70% / 测试 53.33% → 63.33%</span>
+      </div>
+      <p class="copy">从初始 Snapshot 重新开始，容器透传宿主 HTTP/HTTPS 下载代理后，训练基线由首次实验的 35% 升至 <strong>55%（11/20）</strong>，第 3 轮升至 <strong>70%（14/20）</strong>；测试集由 <strong>53.33%（16/30）</strong> 提升至 <strong>63.33%（19/30）</strong>。</p>
+      <div class="failures">
+        <article class="card" data-target="workswarm">
+          <div class="run-title"><h4>1205 训练与测试结果</h4><span class="origin">本地运行</span></div>
+          <p class="benchmark">Meta-Harness · Terminal-Bench 2.0</p>
+          <p class="run-model"><span>Target</span> <strong>DeepSeek-V4.1-Flash-1017</strong></p>
+          <p class="run-model"><span>Worker</span> <strong>Claude Code（DeepSeek-V4-Pro）</strong></p>
+          <p class="route">Work 模式 · 5 并发 · 20 道训练题 · 30 道测试题</p>
+          <div class="test-block">
+            <p class="test-label">测试集结果 · 30 题</p>
+            <p class="final-score"><span class="score-item"><small>基线</small><strong>53.33%（16/30）</strong></span><span class="arrow" aria-hidden="true">→</span><span class="score-item"><small>选中版</small><strong>63.33%（19/30）</strong></span><span class="delta">（+10.00 个百分点）</span></p>
+          </div>
+          <figure class="chart">
+            <figcaption>过程曲线 · 训练集平均任务奖励（20 题）</figcaption>
+            <canvas role="img" aria-label="1205 WorkSwarm 训练曲线，第 0 至 5 轮依次为 55%、60%、60%、70%、70%、55%，第 3 轮选中。">55%、60%、60%、70%、70%、55%</canvas>
+            <ul class="legend"><li><i></i> 基线与候选训练分</li><li><i class="diamond"></i> 选中版本</li></ul>
+          </figure>
+          <p class="run-note">第 3 轮首先达到 70%，第 4 轮同分（修好 2 题但回退 2 题），第 5 轮回落至 55%。</p>
+          <details class="run-details"><summary>过程评分明细与来源</summary>
+            <table aria-label="1205 WorkSwarm 训练集逐轮评分">
+              <thead><tr><th scope="col">轮次</th><th scope="col">训练分</th><th scope="col">版本</th></tr></thead>
+              <tbody>
+              <tr data-score="0.55" data-selected="false"><th scope="row">0</th><td>55.00%（11/20）</td><td>初始版</td></tr>
+              <tr data-score="0.6" data-selected="false"><th scope="row">1</th><td>60.00%（12/20）</td><td>候选</td></tr>
+              <tr data-score="0.6" data-selected="false"><th scope="row">2</th><td>60.00%（12/20）</td><td>候选</td></tr>
+              <tr data-score="0.7" data-selected="true"><th scope="row">3</th><td>70.00%（14/20）</td><td class="chosen">最终选中</td></tr>
+              <tr data-score="0.7" data-selected="false"><th scope="row">4</th><td>70.00%（14/20）</td><td>候选</td></tr>
+              <tr data-score="0.55" data-selected="false"><th scope="row">5</th><td>55.00%（11/20）</td><td>候选</td></tr>
+              </tbody>
+            </table>
+            <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">训练分与选版记录</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">运行配置</a></p>
+          </details>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">基线测试结果</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">选中版测试结果</a></p>
+        </article>
+        <div class="failure">
+          <h4>选中版本与实验环境改动（快照 <code>518afe18</code>）</h4>
+          <dl class="round-changes">
+            <dt>插件双事件机制</dt>
+            <dd>第 3 轮选中快照同时注册了 <code>prompt.section</code>（2.3KB 规范匹配与验收指导）与 <code>tool.call</code> 观察器（12.1KB <code>extension.py</code>，按 <em>error → loop → finalize → deep</em> 优先级在工具结果末尾动态追加条件提醒）。</dd>
+            <dt>Worker 提示词</dt>
+            <dd>精简 WorkSwarm 专用附录（1,517 → 887 字符），移除具体事件点名，补充 <code>jiuwen-system-plugin-dev</code> 源码索引由 Worker 自主选事件。</dd>
+            <dt>Docker 下载代理</dt>
+            <dd>将宿主代理传给 Agent 容器与 Verifier，通过 <code>NO_PROXY</code> 直连模型中转站；测试时观察到 <code>extract-moves-from-video</code> 偶发 <code>host.docker.internal:7890</code> 断连（引出后续网络重试批次）。</dd>
+          </dl>
+          <p class="source-links"><a href="%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99/WorkSwarm%20Worker%E6%8F%90%E7%A4%BA%E8%AF%8D%E6%94%B9%E7%89%88%E5%AF%B9%E7%85%A7.md">Worker 提示词对照</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 3 轮选中快照</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">基线测试逐题</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">选中版测试逐题</a></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1204 批次 -->
+    <div id="ws-1204" class="batch-block">
+      <div class="batch-header">
+        <h4>第一次完整实验（1204 · 首次五轮优化与全量逐题排查）</h4>
+        <span class="badge badge-blue">训练 35% → 70% / 测试 63.33% → 63.33%</span>
+      </div>
+      <p class="copy">未配容器下载代理时的首次完整运行：训练基线因 apt/pip 网络拉取阻塞仅得 <strong>35%（7/20）</strong>；Worker 在 <code>plugin/</code> 中加入网络安装命令 300s 超时封顶与 12/24/48/80 次工具调用检查点提醒（快照 <code>cea3cab0</code>），第 3 轮将训练分拉升至 <strong>70%（14/20）</strong>。测试集基线与选中版均为 <strong>63.33%（19/30）</strong>（18 道同过、10 道同败，新增与回退各 1 道）。</p>
+      <div class="failures">
+        <article class="card" data-target="workswarm">
+          <div class="run-title"><h4>1204 训练与测试结果</h4><span class="origin">首次基线</span></div>
+          <p class="benchmark">Meta-Harness · Terminal-Bench 2.0</p>
+          <p class="run-model"><span>Target</span> <strong>DeepSeek-V4.1-Flash-1017</strong></p>
+          <p class="run-model"><span>Worker</span> <strong>Claude Code（DeepSeek-V4-Pro）</strong></p>
+          <p class="route">公司网关 · Work 模式 · 5 并发</p>
+          <div class="test-block"><p class="test-label">测试集结果 · 30 题</p><p class="final-score"><span class="score-item"><small>初始版</small><strong>63.33%（19/30）</strong></span><span class="arrow" aria-hidden="true">→</span><span class="score-item"><small>选中版</small><strong>63.33%（19/30）</strong></span><span class="delta">（0 个百分点）</span></p></div>
+          <figure class="chart">
+            <figcaption>过程曲线 · 训练集平均任务奖励（20 题）</figcaption>
+            <canvas role="img" aria-label="1204 WorkSwarm 训练曲线，第 0 至 5 轮依次为 35.00%、45.00%、45.00%、70.00%、65.00%、70.00%。">35.00%、45.00%、45.00%、70.00%、65.00%、70.00%</canvas>
+            <ul class="legend"><li><i></i> 基线与候选训练分</li><li><i class="diamond"></i> 选中版本</li></ul>
+          </figure>
+          <p class="run-note">第 3 轮首先达到 70.00% 被选中；第 5 轮同为 70.00%。</p>
+          <details class="run-details"><summary>过程评分明细与来源</summary>
+            <table aria-label="1204 WorkSwarm 训练集逐轮评分"><thead><tr><th scope="col">轮次</th><th scope="col">训练分</th><th scope="col">版本</th></tr></thead>
+              <tbody><tr data-score="0.35" data-selected="false"><th scope="row">0</th><td>35.00%（7/20）</td><td>初始版</td></tr><tr data-score="0.45" data-selected="false"><th scope="row">1</th><td>45.00%（9/20）</td><td>候选</td></tr><tr data-score="0.45" data-selected="false"><th scope="row">2</th><td>45.00%（9/20）</td><td>候选</td></tr><tr data-score="0.7" data-selected="true"><th scope="row">3</th><td>70.00%（14/20）</td><td><span class="chosen">选中</span></td></tr><tr data-score="0.65" data-selected="false"><th scope="row">4</th><td>65.00%（13/20）</td><td>候选</td></tr><tr data-score="0.7" data-selected="false"><th scope="row">5</th><td>70.00%（14/20）</td><td>候选</td></tr></tbody></table>
+            <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">基线分数</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">选版决策</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">测试结果</a></p>
+          </details>
+        </article>
+        <div class="failure">
+          <h4>1204 错题分布与拉锯现象</h4>
+          <p><strong>训练基线 13 道零分</strong>中，9 道为 Agent 超时（7 道卡在 apt/pip/make 等工具调用未返回），1 道达 100 轮迭代上限，2 道产物未通过，1 道评分器超时。</p>
+          <p><strong>五轮候选演化</strong>将训练超时从 9 道压至 3 道，但第 3→4→5 轮已显现明显的<strong>题目换分拉锯</strong>（第 4 轮修好 <code>sanitize-git-repo</code> 与 <code>nginx-request-logging</code> 的同时回退 3 题；测试集 <code>pytorch-model-recovery</code> 转过但 <code>bn-fit-modify</code> 回退）。完整逐题归档如下：</p>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">1204 训练基线轨迹</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">1204 基线测试轨迹</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">1204 选中版测试轨迹</a></p>
+        </div>
+      </div>
+
+      <details class="archive-box failure-details">
+        <summary>展开 1204 批次完整逐题错题核查归档（训练基线 13 题 · 测试集 12 题 · 五轮候选逐轮明细）</summary>
+        <div class="failures" style="margin-top:10px;">
+          <div class="failure">
+            <h4>1204 训练基线 · 13 道零分明细</h4>
+            <div class="gridtable" role="region" tabindex="0" aria-label="1204 训练基线的零分明细">
+              <table><thead><tr><th scope="col">题目</th><th scope="col">失败类型</th><th scope="col">核查结果</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">query-optimize</a></th><td>Agent 超时</td><td>15 分钟到期前刚发起第 20 次模型调用，评分时缺少 SQL 文件。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">large-scale-text-editing</a></th><td>产物未通过</td><td>5 项检查通过 4 项，Vim 宏缺少要求的保存退出命令 <code>:wq</code>/<code>:x</code>。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">adaptive-rejection-sampler</a></th><td>Agent 超时</td><td>15 分钟到期时，最后一条包含 apt-get 的命令已等待约 13 分钟，R 环境和实现文件缺失。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">sanitize-git-repo</a></th><td>产物未通过</td><td>评分发现改动范围超出题目允许的文件。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">fix-ocaml-gc</a></th><td>评分器超时</td><td>Agent 正常完成；Verifier 随后达到 60 分钟时限未返回评分。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">make-doom-for-mips</a></th><td>Agent 超时</td><td>15 分钟到期，评分时缺少目标画面文件。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">winning-avg-corewars</a></th><td>迭代上限</td><td>达到 100 次迭代后结束，缺少指定交付文件。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">nginx-request-logging</a></th><td>Agent 超时</td><td>15 分钟到期时 Bash 调用未返回，评分时 Nginx 未安装。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">build-cython-ext</a></th><td>Agent 超时</td><td>15 分钟到期；11 项检查过了 7 项。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">gcode-to-text</a></th><td>Agent 超时</td><td>15 分钟到期时最后一条 Python 命令未返回，缺少 out.txt。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">count-dataset-tokens</a></th><td>Agent 超时</td><td>15 分钟到期时包含 pip install 的命令未返回，缺少答案文件。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">protein-assembly</a></th><td>Agent 超时</td><td>30 分钟到期，最后一条工具调用未返回，缺少交付文件。</td></tr>
+                <tr><th scope="row"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">compile-compcert</a></th><td>Agent 超时</td><td>40 分钟到期，包含 make 的命令未返回，缺少编译产物 ccomp。</td></tr>
+              </tbody></table>
+            </div>
+          </div>
+          <div class="failure">
+            <h4>1204 测试集 · 12 道零分与换分题对照</h4>
+            <div class="gridtable" role="region" tabindex="0" aria-label="1204 测试集零分与换分题逐题对照">
+              <table><thead><tr><th scope="col">题目</th><th scope="col">初始版</th><th scope="col">选中版</th><th scope="col">核查结果</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>pytorch-model-recovery</code></th><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · 评分超时</a></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">1 分 · 通过</a></td><td>基线评分器跑满 900s 未返回；选中版通过。</td></tr>
+                <tr><th scope="row"><code>bn-fit-modify</code></th><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">1 分 · 通过</a></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · 产物未过</a></td><td>基线 9 项全过；选中版 DAG 与干预后数据结构两项未过。</td></tr>
+                <tr><th scope="row"><code>sam-cell-seg</code></th><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · 迭代上限</a></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · 产物未过</a></td><td>两版坐标格式均未过，选中版 IoU 0.492。</td></tr>
+                <tr><th scope="row"><code>mteb-retrieve</code></th><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · 产物未过</a></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · 产物未过</a></td><td>result.txt 数据值检查未通过。</td></tr>
+                <tr><th scope="row"><code>rstan-to-pystan</code></th><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · Agent 超时</a></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · Agent 超时</a></td><td>两版均 30 分钟超时，缺估计结果文件。</td></tr>
+                <tr><th scope="row"><code>extract-moves-from-video</code></th><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · Agent 超时</a></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · Agent 超时</a></td><td>两版均 30 分钟超时。</td></tr>
+                <tr><th scope="row"><code>caffe-cifar-10</code></th><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · Agent 超时</a></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · Agent 超时</a></td><td>两版均 20 分钟超时。</td></tr>
+                <tr><th scope="row"><code>raman-fitting</code></th><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · Agent 超时</a></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · 产物未过</a></td><td>选中版按时交付，但 G 峰和 2D 峰参数未过。</td></tr>
+                <tr><th scope="row"><code>filter-js-from-html</code></th><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · 产物未过</a></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · 产物未过</a></td><td>干净 HTML 保持不变检查失败。</td></tr>
+                <tr><th scope="row"><code>make-mips-interpreter</code></th><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · Agent 超时</a></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · Agent 超时</a></td><td>两版均 30 分钟超时。</td></tr>
+                <tr><th scope="row"><code>install-windows-3.11</code></th><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · Agent 超时</a></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · 迭代上限</a></td><td>基线 60 分钟超时；选中版达 100 轮上限。</td></tr>
+                <tr><th scope="row"><code>qemu-startup</code></th><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · Agent 超时</a></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">0 分 · Agent 超时</a></td><td>两版均 15 分钟超时。</td></tr>
+              </tbody></table>
+            </div>
+          </div>
+        </div>
+        <div class="gridtable round-overview" style="margin-top:12px;" role="region" tabindex="0" aria-label="1204 五轮候选错题总览">
+          <table>
+            <thead><tr><th scope="col">1204 训练轮次</th><th scope="col">正式训练分</th><th scope="col">Agent 超时</th><th scope="col">产物未通过</th><th scope="col">相对上一轮增减</th><th scope="col">轨迹归档</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">第 1 轮</th><td>9/20（45%）</td><td>7</td><td>4</td><td>新增 <code>fix-ocaml-gc</code>、<code>winning-avg-corewars</code>、<code>count-dataset-tokens</code>；回退 <code>hf-model-inference</code></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">00004-candidate.json</a></td></tr>
+              <tr><th scope="row">第 2 轮</th><td>9/20（45%）</td><td>5</td><td>6</td><td>新增 <code>nginx-request-logging</code>、<code>hf-model-inference</code>；回退 <code>fix-ocaml-gc</code>、<code>count-dataset-tokens</code></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">00007-candidate.json</a></td></tr>
+              <tr><th scope="row">第 3 轮（选中）</th><td>14/20（70%）</td><td>4</td><td>2</td><td>新增 6 道（含 <code>compile-compcert</code>、<code>build-cython-ext</code>）；回退 <code>nginx-request-logging</code>；<code>adaptive-rejection-sampler</code> verifier=1 但超时计 0</td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">00010-candidate.json</a></td></tr>
+              <tr><th scope="row">第 4 轮</th><td>13/20（65%）</td><td>4</td><td>3</td><td>新增 <code>sanitize-git-repo</code>、<code>nginx-request-logging</code>；回退 <code>protein-assembly</code>、<code>polyglot-rust-c</code>、<code>compile-compcert</code></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">00013-candidate.json</a></td></tr>
+              <tr><th scope="row">第 5 轮</th><td>14/20（70%）</td><td>3</td><td>3</td><td>新增 <code>query-optimize</code>、<code>polyglot-rust-c</code>、<code>compile-compcert</code>；回退 <code>large-scale-text-editing</code>、<code>count-dataset-tokens</code></td><td><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">00016-candidate.json</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- 1.2 复现官方实验 -->
+  <div id="sec-1-2" class="subchapter" aria-labelledby="sec-1-2-title">
+    <h3 id="sec-1-2-title">1.2 复现官方实验（1207 · MiniAgent 按官方配置复跑）</h3>
+    <p class="copy">为在同一台宿主机、同一套 Harbor 容器环境与 5 并发条件下建立严格控制组，按官方 <a href="https://github.com/RUC-NLPIR/FlashRSI/blob/42d2a30d36e307ed8dee9ebedefeb22b0f651362/examples/experiments/meta_harness-miniagent-terminalbench.yaml">meta_harness-miniagent-terminalbench.yaml</a> 从官方归档初始快照（<code>ef1a5896...</code>，包含 16 个完整运行时代码与提示词文件）出发复跑 MiniAgent。训练基线为 <strong>65%（13/20）</strong>，第 2 轮即跃升至 <strong>85%（17/20）</strong> 入选（+20 个百分点）。</p>
+    <div id="ma-1207" class="failures">
+      <article class="card" data-target="miniagent">
+        <div class="run-title"><h4>1207 MiniAgent 五轮训练结果</h4><span class="origin">本地复现</span></div>
+        <p class="benchmark">Meta-Harness · Terminal-Bench 2.0</p>
+        <p class="run-model"><span>Target</span> <strong>DeepSeek Flash（deepseek-flash）</strong></p>
+        <p class="run-model"><span>Worker</span> <strong>MiniAgent（deepseek-v4-pro）</strong></p>
+        <p class="route">DeepSeek 官方 API · 5 并发 · 20 道训练题 · 30 道测试题</p>
+        <div class="test-block">
+          <p class="test-label">训练选优结果 · 20 题（测试阶段遇 API 402 故障）</p>
+          <p class="final-score"><span class="score-item"><small>训练基线</small><strong>65.00%（13/20）</strong></span><span class="arrow" aria-hidden="true">→</span><span class="score-item"><small>第 2 轮选中</small><strong>85.00%（17/20）</strong></span><span class="delta">（+20.00 个百分点）</span></p>
+        </div>
+        <figure class="chart">
+          <figcaption>过程曲线 · 训练集平均任务奖励（20 题）</figcaption>
+          <canvas role="img" aria-label="1207 MiniAgent 训练曲线，第 0 至 5 轮依次为 65%、70%、85%、65%、70%、70%，第 2 轮选中。">65%、70%、85%、65%、70%、70%</canvas>
+          <ul class="legend"><li><i></i> 基线与候选训练分</li><li><i class="diamond"></i> 选中版本</li></ul>
+        </figure>
+        <details class="run-details"><summary>过程评分明细与来源</summary>
+          <table aria-label="1207 MiniAgent 训练集逐轮评分">
+            <thead><tr><th scope="col">轮次</th><th scope="col">训练分</th><th scope="col">版本</th></tr></thead>
+            <tbody>
+            <tr data-score="0.65" data-selected="false"><th scope="row">0</th><td>65.00%（13/20）</td><td>初始版</td></tr>
+            <tr data-score="0.7" data-selected="false"><th scope="row">1</th><td>70.00%（14/20）</td><td>候选</td></tr>
+            <tr data-score="0.85" data-selected="true"><th scope="row">2</th><td>85.00%（17/20）</td><td class="chosen">最终选中</td></tr>
+            <tr data-score="0.65" data-selected="false"><th scope="row">3</th><td>65.00%（13/20）</td><td>候选</td></tr>
+            <tr data-score="0.7" data-selected="false"><th scope="row">4</th><td>70.00%（14/20）</td><td>候选</td></tr>
+            <tr data-score="0.7" data-selected="false"><th scope="row">5</th><td>70.00%（14/20）</td><td>候选</td></tr>
+            </tbody>
+          </table>
+          <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">训练分与选版记录</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">本地运行配置</a></p>
+        </details>
+        <p class="source-links"><a href="https://github.com/RUC-NLPIR/FlashRSI/blob/42d2a30d36e307ed8dee9ebedefeb22b0f651362/examples/experiments/meta_harness-miniagent-terminalbench.yaml">官方实验配置</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 2 轮选中快照 (64865bf8)</a></p>
+      </article>
+      <div class="failure">
+        <h4>第 2 轮选中快照（<code>64865bf8</code>）的 5 项内核级改动</h4>
+        <ul>
+          <li><strong><code>runtime/agent.py</code></strong>：① 保持最后一轮工具可用（以循环后强制总结作为安全网）；② 正则剥离 DeepSeek 偶发裸吐进正文的 <code>&lt;｜｜DSML｜｜calls&gt;</code> 工具标记并做单轮重发恢复（直接救回 <code>winning-avg-corewars</code>）；③ <code>stop_reason == "max_turns"</code> 时保留为 <code>finished</code> 正常进入 Verifier 评分。</li>
+          <li><strong><code>runtime/llm.py</code></strong>：瞬时连接/超时错误强制至少重试 2 次（<code>LLM_MAX_RETRIES &gt;= 2</code>，直接救回基线断连的 <code>hf-model-inference</code>）。</li>
+          <li><strong><code>tools/shell.py</code></strong>：每次命令返回 JSON 注入单步耗时 <code>elapsed_seconds</code> 与整题累计耗时 <code>run_elapsed_seconds</code>。</li>
+          <li><strong><code>middleware/finalize.py</code>（新增）</strong>：在 <code>before_llm</code> 中读取真实剩余轮数（<code>remaining == 1 / 2</code>）与连续 4 次重复命令，动态督促落盘收尾。</li>
+          <li><strong><code>skills/main.md</code></strong>：补充有界超时、尽早落盘、禁止用 <code>git filter-branch</code> 破坏原始提交对象（救回 <code>sanitize-git-repo</code>）等规则。</li>
+        </ul>
+        <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">复现设置</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 1 轮 Worker 归因</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 2 轮 Worker 归因</a></p>
+
+        <h4 class="paired-title">测试阶段外部账户与代理故障归档</h4>
+        <p>五轮训练完整结束后，凌晨 03:23–03:42 执行留出测试时，DeepSeek 官方 API 触发 <code>402 Insufficient Balance</code> 且宿主下载代理 <code>18809</code> 断连（选中版 25 道 402、4 道通过；初始版 29 道 402、1 道依赖拉取失败），故测试集横向参照官方公开同配置结果（<code>66.67% → 73.33%</code>）。</p>
+        <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">运行日志</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">选中版测试原始记录</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">初始版测试原始记录</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 第 4 章：2026-12-14 WorkSwarm Target 与 MiniAgent Target 对照补充 -->
+<!-- ===================================================================== -->
+<section id="sec-4" class="chapter" aria-labelledby="sec-4-title">
+  <p class="kicker">Supplement · 2026-12-14 · Target 对照</p>
+  <h2 id="sec-4-title">4. 2026-12-14 WorkSwarm Target 与 MiniAgent Target 对照补充</h2>
+  <p class="copy">本节追加记录两批相邻的五轮训练实验：上一批是完整跑完 5 轮的 WorkSwarm Target 实验（<code>workswarm-formal-company-gptplus5-20261214e</code>），本批是随后重启的官方 MiniAgent Target 实验（<code>miniagent-official-company-gptplus5-20261214l</code>）。两批都使用公司 Key 池、DeepSeek-V4.1-Flash-1017 作为 Target 模型、DeepSeek-V4-Pro 作为 Worker 模型、20 道训练题和预构建 Verifier 镜像；但 Target/Worker 框架不同，因此结果用于记录与定位差异，不作为严格单变量因果对照。</p>
+
+  <div class="gridtable round-overview" role="region" tabindex="0" aria-label="2026年12月14日WorkSwarm与MiniAgent Target实验对照">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">实验</th>
+          <th scope="col">Target / Worker</th>
+          <th scope="col">训练曲线（0 → 5）</th>
+          <th scope="col">最终状态</th>
+          <th scope="col">最高有效分</th>
+          <th scope="col">测试集</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">上一批：WorkSwarm Target（e）</th>
+          <td>WorkSwarm / Claude Code<br><small>Target: DeepSeek-V4.1-Flash-1017<br>Worker: DeepSeek-V4-Pro</small></td>
+          <td>55% → 65% → 75% → 75% → 75% → 85%</td>
+          <td class="chosen">完整完成 5 轮并 promote</td>
+          <td class="chosen">85%（17/20）</td>
+          <td>本批配置的 test split 为 0 题，未进行测试集评测</td>
+        </tr>
+        <tr>
+          <th scope="row">本批：MiniAgent Target（l）</th>
+          <td>官方 MiniAgent / 官方 MiniAgent<br><small>Target: DeepSeek-V4.1-Flash-1017<br>Worker: DeepSeek-V4-Pro</small></td>
+          <td>75% → 80% → 70% → 70% → 75% → —</td>
+          <td>第 5 个 Worker 返回空最终答案，实验标记 error</td>
+          <td>80%（16/20）</td>
+          <td>尚未进入测试阶段</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="subchapter" aria-labelledby="sec-4-1-title">
+    <h3 id="sec-4-1-title">4.1 上一批：WorkSwarm 作为 Target 的完整五轮实验</h3>
+    <p>运行目录为 <code>workswarm-formal-company-gptplus5-20261214e</code>，Target 使用 <code>jiuwenswarm</code> 的 <code>system_plugin</code> / <code>minimal</code> 模式，Worker 使用 Claude Code。初始基线为 <strong>55.0%（11/20）</strong>，五轮候选依次为 <strong>65.0%</strong>、<strong>75.0%</strong>、<strong>75.0%</strong>、<strong>75.0%</strong>、<strong>85.0%（17/20）</strong>，第 5 轮候选被 promote。该批的 <code>end-summary</code> 状态为 <code>finished</code>，但配置中 test split 为空，所以不能补写测试集成绩。</p>
+    <table aria-label="WorkSwarm Target完整五轮提案摘要">
+      <thead><tr><th scope="col">轮次</th><th scope="col">分数</th><th scope="col">Worker 主要改动</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">基线</th><td>55.0%（11/20）</td><td>仅在 <code>prompt.context</code> 中追加一句通用提示</td></tr>
+        <tr><th scope="row">候选 1</th><td>65.0%（13/20）</td><td>把工作协议注入 <code>prompt.section</code> 的 <code>identity</code>，同时保留 context briefing 和预算提示</td></tr>
+        <tr><th scope="row">候选 2</th><td>75.0%（15/20）</td><td>增加按步更新的宿主 deadline 倒计时和超时前收尾提示</td></tr>
+        <tr><th scope="row">候选 3</th><td>75.0%（15/20）</td><td>把验收标准拆成可执行检查，覆盖精确字符串、格式、数值边界和序列约束</td></tr>
+        <tr><th scope="row">候选 4</th><td>75.0%（15/20）</td><td>强化严格按字面输出、提前启动长任务和按真实死线安排时间</td></tr>
+        <tr><th scope="row">候选 5（选中）</th><td class="chosen">85.0%（17/20）</td><td>补充目录清洁、调用约定、性能对照和保留 Git 历史等通用约束</td></tr>
+      </tbody>
+    </table>
+    <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">运行配置</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">基线轨迹</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">第 5 轮决策</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">测试轨迹（0 题）</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">实验汇总</a></p>
+  </div>
+
+  <div class="subchapter" aria-labelledby="sec-4-2-title">
+    <h3 id="sec-4-2-title">4.2 本批：MiniAgent 作为 Target 的重启实验</h3>
+    <p>运行目录为 <code>miniagent-official-company-gptplus5-20261214l</code>，Target 和 Worker 都切换为官方 MiniAgent，使用同一批预构建 Task/Verifier 镜像和公司 Key 池。基线为 <strong>75.0%（15/20）</strong>，第一个候选升至 <strong>80.0%（16/20）</strong>，随后候选回落到 70%、70% 和 75%。第 5 个 Worker 未生成候选，故本批没有完整的五轮结果。</p>
+    <table aria-label="MiniAgent Target本批候选提案摘要">
+      <thead><tr><th scope="col">轮次</th><th scope="col">分数</th><th scope="col">Worker 主要改动</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">基线</th><td>75.0%（15/20）</td><td>官方 MiniAgent 初始快照</td></tr>
+        <tr><th scope="row">候选 1</th><td class="chosen">80.0%（16/20）</td><td>LLM 重试/超时、终端任务 skill、完成后停止提示、长命令 timeout/log 规范</td></tr>
+        <tr><th scope="row">候选 2</th><td>70.0%（14/20）</td><td>DSML 嵌套标记清理、硬截止时间、精确复制数据和字面量规则</td></tr>
+        <tr><th scope="row">候选 3</th><td>70.0%（14/20）</td><td>保留候选 1 的稳定改动，补充原样复制和命令字面量规则，撤回候选 2 的硬截止时间与 DSML 重写</td></tr>
+        <tr><th scope="row">候选 4</th><td>75.0%（15/20）</td><td>允许工作区内绝对路径，同时保留精确复制、精确命令和耗时管理规则</td></tr>
+        <tr><th scope="row">候选 5</th><td>—</td><td>Worker 没有返回最终答案文本，未生成候选</td></tr>
+      </tbody>
+    </table>
+    <p>第 5 个 Worker 实际调用模型 36 轮，最后一次返回的 650 个 completion tokens 全部是 reasoning tokens，可见最终答案文本为空。MiniAgent 因此报 <code>llm_error: model returned no final answer text</code>，没有进入候选 5 的 Verifier 评测。中转日志同时记录了 <code>ReadTimeout</code>、<code>429 quota</code> 和等待可用 Key；这是模型请求链路的不稳定证据，不是题目容器或 Verifier 失败。</p>
+    <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">运行配置</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">基线分数</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">候选 1 决策</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">候选 4 决策</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">失败的第 5 个 Worker</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">实验错误记录</a></p>
+  </div>
+
+  <div class="failure">
+    <h4>4.3 对照时需要保留的边界</h4>
+    <ul>
+      <li><strong>这不是同一 Target 的纯环境对照：</strong>上一批 Target 是 WorkSwarm system_plugin，本批 Target 是官方 MiniAgent；Worker 也分别是 Claude Code 与 MiniAgent。</li>
+      <li><strong>WorkSwarm 批次完成了五轮，MiniAgent 批次只完成了四个候选评测：</strong>MiniAgent 的最高有效分 80% 不能与 WorkSwarm 的完整五轮最高分 85% 直接作为同一阶段的最终成绩比较。</li>
+      <li><strong>本批 MiniAgent 的 75% 是基线：</strong>80% 是第一个候选分数；上一批 WorkSwarm 的 55% 是基线，85% 是第 5 轮选中分数。</li>
+      <li><strong>测试集目前不能横向补齐：</strong>WorkSwarm e 的 test split 为 0 题，MiniAgent l 在训练阶段报错，二者都没有这两批对应的 30 题测试结果。</li>
+    </ul>
+  </div>
+</section>
+<!-- ===================================================================== -->
+<!-- 第 2 章：跑出来的最优 WorkSwarm 实验与官方数据对比、复现实验对比      -->
+<!-- ===================================================================== -->
+<section id="sec-2" class="chapter" aria-labelledby="sec-2-title">
+  <p class="kicker">Chapter 02 · Cross-Harness &amp; Benchmark Comparison</p>
+  <h2 id="sec-2-title">2. 跑出来的最优 WorkSwarm 实验与官方数据对比、复现实验对比</h2>
+  <p class="copy">将本地跑出的最优 WorkSwarm 批次（<strong>1206</strong>）与 FlashRSI 官方公开的两组 Meta-Harness 基准（<strong>公开 MiniAgent</strong>、<strong>公开 Claude Code</strong>）以及同机复现的 <strong>MiniAgent 1207</strong> 并置对比：无论在 20 道训练集还是 30 道留出测试集上，<strong>WorkSwarm 的初始基线与优化后最高分均低于 MiniAgent 与 Claude Code</strong>。</p>
+
+  <!-- 四卡片曲线并排 (2x2) -->
+  <div class="runs-4">
+    <article class="card" data-target="workswarm">
+      <div class="run-title"><h3>WorkSwarm（1206 最优批次）</h3><span class="origin">本地最优</span></div>
+      <p class="benchmark">Meta-Harness · Terminal-Bench 2.0 · 仅开放 <code>plugin/**</code></p>
+      <p class="run-model"><span>Target</span> <strong>DeepSeek-V4.1-Flash-1017</strong></p>
+      <p class="run-model"><span>Worker</span> <strong>Claude Code（DeepSeek-V4-Pro）</strong></p>
+      <div class="test-block"><p class="test-label">留出测试集 · 30 题（独立零补跑复测）</p><p class="final-score"><span class="score-item"><small>初始版</small><strong>53.33%</strong></span><span class="arrow" aria-hidden="true">→</span><span class="score-item"><small>选中版</small><strong>63.33%</strong></span><span class="delta">（+10.00pp，最高上限 19/30）</span></p></div>
+      <figure class="chart">
+        <figcaption>训练集过程曲线（基线 45% → 最高 75%）</figcaption>
+        <canvas role="img" aria-label="WorkSwarm 1206 训练曲线：45%、60%、65%、65%、75%、60%。">45%、60%、65%、65%、75%、60%</canvas>
+        <ul class="legend"><li><i></i> 基线与候选训练分</li><li><i class="diamond"></i> 第 4 轮选中（75%）</li></ul>
+      </figure>
+      <details class="run-details"><summary>评分明细</summary>
+        <table><thead><tr><th>轮次</th><th>训练分</th><th>状态</th></tr></thead>
+          <tbody><tr data-score="0.45" data-selected="false"><th>0</th><td>45.00% (9/20)</td><td>初始版</td></tr><tr data-score="0.6" data-selected="false"><th>1</th><td>60.00% (12/20)</td><td>候选</td></tr><tr data-score="0.65" data-selected="false"><th>2</th><td>65.00% (13/20)</td><td>候选</td></tr><tr data-score="0.65" data-selected="false"><th>3</th><td>65.00% (13/20)</td><td>候选</td></tr><tr data-score="0.75" data-selected="true"><th>4</th><td>75.00% (15/20)</td><td class="chosen">选中</td></tr><tr data-score="0.6" data-selected="false"><th>5</th><td>60.00% (12/20)</td><td>候选</td></tr></tbody>
+        </table>
+      </details>
+    </article>
+
+    <article class="card" data-target="miniagent">
+      <div class="run-title"><h3>MiniAgent（1207 同机复现）</h3><span class="origin">本地复现</span></div>
+      <p class="benchmark">Meta-Harness · Terminal-Bench 2.0 · 开放全部运行时代码</p>
+      <p class="run-model"><span>Target</span> <strong>DeepSeek Flash（deepseek-flash）</strong></p>
+      <p class="run-model"><span>Worker</span> <strong>MiniAgent（deepseek-v4-pro）</strong></p>
+      <div class="test-block"><p class="test-label">训练集对比优势（同机同并发环境）</p><p class="final-score"><span class="score-item"><small>训练基线</small><strong>65.00%</strong></span><span class="arrow" aria-hidden="true">→</span><span class="score-item"><small>选中版</small><strong>85.00%</strong></span><span class="delta">（基线高 +20pp，最高分高 +10pp）</span></p></div>
+      <figure class="chart">
+        <figcaption>训练集过程曲线（基线 65% → 最高 85%）</figcaption>
+        <canvas role="img" aria-label="MiniAgent 1207 训练曲线：65%、70%、85%、65%、70%、70%。">65%、70%、85%、65%、70%、70%</canvas>
+        <ul class="legend"><li><i></i> 基线与候选训练分</li><li><i class="diamond"></i> 第 2 轮选中（85%）</li></ul>
+      </figure>
+      <details class="run-details"><summary>评分明细</summary>
+        <table><thead><tr><th>轮次</th><th>训练分</th><th>状态</th></tr></thead>
+          <tbody><tr data-score="0.65" data-selected="false"><th>0</th><td>65.00% (13/20)</td><td>初始版</td></tr><tr data-score="0.7" data-selected="false"><th>1</th><td>70.00% (14/20)</td><td>候选</td></tr><tr data-score="0.85" data-selected="true"><th>2</th><td>85.00% (17/20)</td><td class="chosen">选中</td></tr><tr data-score="0.65" data-selected="false"><th>3</th><td>65.00% (13/20)</td><td>候选</td></tr><tr data-score="0.7" data-selected="false"><th>4</th><td>70.00% (14/20)</td><td>候选</td></tr><tr data-score="0.7" data-selected="false"><th>5</th><td>70.00% (14/20)</td><td>候选</td></tr></tbody>
+        </table>
+      </details>
+    </article>
+
+    <article class="card" data-target="miniagent">
+      <div class="run-title"><h3>MiniAgent（官方公开基准）</h3><span class="origin">公开数据</span></div>
+      <p class="benchmark">Meta-Harness · Terminal-Bench 2.0 · 开放全部运行时代码</p>
+      <p class="run-model"><span>Target</span> <strong>DeepSeek-V4.1-Flash（deepseek-v4-flash）</strong></p>
+      <p class="run-model"><span>Worker</span> <strong>DeepSeek-V4-Pro</strong></p>
+      <div class="test-block"><p class="test-label">留出测试集 · 30 题（官方公布）</p><p class="final-score"><span class="score-item"><small>初始版</small><strong>66.67%</strong></span><span class="arrow" aria-hidden="true">→</span><span class="score-item"><small>选中版</small><strong>73.33%</strong></span><span class="delta">（+6.66pp，达 22/30）</span></p></div>
+      <figure class="chart">
+        <figcaption>训练集过程曲线（基线 55% → 最高 65%）</figcaption>
+        <canvas role="img" aria-label="公开 MiniAgent 训练曲线：55%、55%、65%、60%、65%、60%。">55%、55%、65%、60%、65%、60%</canvas>
+        <ul class="legend"><li><i></i> 基线与候选训练分</li><li><i class="diamond"></i> 第 2 轮选中（65%）</li></ul>
+      </figure>
+      <details class="run-details"><summary>评分明细与来源</summary>
+        <table><thead><tr><th>轮次</th><th>训练分</th><th>状态</th></tr></thead>
+          <tbody><tr data-score="0.55" data-selected="false"><th>0</th><td>55.00% (11/20)</td><td>初始版</td></tr><tr data-score="0.55" data-selected="false"><th>1</th><td>55.00% (11/20)</td><td>候选</td></tr><tr data-score="0.65" data-selected="true"><th>2</th><td>65.00% (13/20)</td><td class="chosen">选中</td></tr><tr data-score="0.6" data-selected="false"><th>3</th><td>60.00% (12/20)</td><td>候选</td></tr><tr data-score="0.65" data-selected="false"><th>4</th><td>65.00% (13/20)</td><td>候选</td></tr><tr data-score="0.6" data-selected="false"><th>5</th><td>60.00% (12/20)</td><td>候选</td></tr></tbody>
+        </table>
+        <p class="source-links"><a href="https://github.com/RUC-NLPIR/FlashRSI/blob/42d2a30d36e307ed8dee9ebedefeb22b0f651362/docs/public/experiment-data/terminalbench/meta_harness.json">公开轮次记录</a> · <a href="%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99/%E5%85%AC%E5%BC%80%E5%AE%9E%E9%AA%8C%E7%BB%93%E6%9E%9C%E5%85%A8%E8%A1%A8.md">公开测试结果全表</a></p>
+      </details>
+    </article>
+
+    <article class="card" data-target="claude_code">
+      <div class="run-title"><h3>Claude Code（官方公开基准）</h3><span class="origin">公开数据</span></div>
+      <p class="benchmark">Meta-Harness · Terminal-Bench 2.0 · 开放 CLAUDE.md/skills/commands</p>
+      <p class="run-model"><span>Target</span> <strong>DeepSeek-V4.1-Flash（deepseek-v4-flash）</strong></p>
+      <p class="run-model"><span>Worker</span> <strong>DeepSeek-V4-Pro</strong></p>
+      <div class="test-block"><p class="test-label">留出测试集 · 30 题（官方公布）</p><p class="final-score"><span class="score-item"><small>初始版</small><strong>63.33%</strong></span><span class="arrow" aria-hidden="true">→</span><span class="score-item"><small>选中版</small><strong>70.00%</strong></span><span class="delta">（+6.67pp，达 21/30）</span></p></div>
+      <figure class="chart">
+        <figcaption>训练集过程曲线（基线 65% → 最高 80%）</figcaption>
+        <canvas role="img" aria-label="公开 Claude Code 训练曲线：65%、60%、70%、65%、80%、70%。">65%、60%、70%、65%、80%、70%</canvas>
+        <ul class="legend"><li><i></i> 基线与候选训练分</li><li><i class="diamond"></i> 第 4 轮选中（80%）</li></ul>
+      </figure>
+      <details class="run-details"><summary>评分明细与来源</summary>
+        <table><thead><tr><th>轮次</th><th>训练分</th><th>状态</th></tr></thead>
+          <tbody><tr data-score="0.65" data-selected="false"><th>0</th><td>65.00% (13/20)</td><td>初始版</td></tr><tr data-score="0.6" data-selected="false"><th>1</th><td>60.00% (12/20)</td><td>候选</td></tr><tr data-score="0.7" data-selected="false"><th>2</th><td>70.00% (14/20)</td><td>候选</td></tr><tr data-score="0.65" data-selected="false"><th>3</th><td>65.00% (13/20)</td><td>候选</td></tr><tr data-score="0.8" data-selected="true"><th>4</th><td>80.00% (16/20)</td><td class="chosen">选中</td></tr><tr data-score="0.7" data-selected="false"><th>5</th><td>70.00% (14/20)</td><td>候选</td></tr></tbody>
+        </table>
+        <p class="source-links"><a href="https://github.com/RUC-NLPIR/FlashRSI/blob/42d2a30d36e307ed8dee9ebedefeb22b0f651362/docs/public/experiment-data/terminalbench/meta_harness.json">公开轮次记录</a> · <a href="%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99/Claude%20Code%E9%85%8D%E7%BD%AE%E4%B8%8E%E6%8F%90%E7%A4%BA%E8%AF%8D%E8%AF%A6%E8%A7%A3.md">Claude Code 配置详解</a></p>
+      </details>
+    </article>
+  </div>
+
+  <div class="callout">
+    <h4>1208 / 1209 minimal 模式批次对照</h4>
+    <p>12 月 8 日的 <a href="#ws-1208">1208 批次</a>在 <code>minimal</code> 模式下取得训练基线 <strong>55%（11/20）</strong>、第 5 轮选中 <strong>90%（18/20）</strong>，训练分高于本章对比的 MiniAgent 1207（85%）与公开 Claude Code（80%）；测试集 3 次配对复测选中版 63.33%–66.67%、基线 60.00%–66.67%，净增 +1 / 0 / +1 道。12 月 9 日的 <a href="#ws-1209">1209 批次</a>用同一种子、同一模式，训练 <strong>60%（12/20）→ 80%（16/20）</strong>，测试 <strong>50.00%（15/30）→ 56.67%（17/30）</strong>。两批都只暴露 bash/read_file/skill_tool 三个内置工具、使用 develop 运行时镜像，与上文 Work 模式批次不同源，下表仍以 Work 模式批次为准。</p>
+  </div>
+
+  <!-- 综合指标与逐题分叉对比 -->
+  <div class="round-analysis">
+    <h3>横向核心指标汇总表</h3>
+    <div class="gridtable round-overview" role="region" tabindex="0" aria-label="WorkSwarm与官方及复现实验核心指标对比">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">对比项</th>
+            <th scope="col">WorkSwarm 最优 (1206 / 1205 / 1204)</th>
+            <th scope="col">复现 MiniAgent (1207)</th>
+            <th scope="col">官方公开 MiniAgent</th>
+            <th scope="col">官方公开 Claude Code</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">训练集基线（20 题）</th>
+            <td>45.0%（各批跨度 <strong>35.0%–55.0%</strong>）</td>
+            <td class="chosen">65.0%（13/20）</td>
+            <td>55.0%（11/20）</td>
+            <td>65.0%（13/20）</td>
+          </tr>
+          <tr>
+            <th scope="row">训练集最高（20 题）</th>
+            <td><strong>75.0%（15/20）</strong>（1204/1205 为 70.0%）</td>
+            <td class="chosen">85.0%（17/20）</td>
+            <td>65.0%（13/20）</td>
+            <td>80.0%（16/20）</td>
+          </tr>
+          <tr>
+            <th scope="row">留出测试集基线（30 题）</th>
+            <td><strong>53.33%</strong>（1204 单次为 63.33%）</td>
+            <td>（官方 API 402 中断）</td>
+            <td class="chosen">66.67%（20/30）</td>
+            <td>63.33%（19/30）</td>
+          </tr>
+          <tr>
+            <th scope="row">留出测试集最高（30 题）</th>
+            <td>三批全部封顶于 <strong>63.33%（19/30）</strong></td>
+            <td>（官方 API 402 中断）</td>
+            <td class="chosen">73.33%（22/30）</td>
+            <td>70.00%（21/30）</td>
+          </tr>
+          <tr>
+            <th scope="row">首轮输入上下文体积</th>
+            <td>中位数 <strong>~21,700 tokens</strong>（工具占 14,669）</td>
+            <td>中位数 <strong>~1,130 tokens</strong></td>
+            <td>~1,130 tokens</td>
+            <td>按需延迟加载技能</td>
+          </tr>
+          <tr>
+            <th scope="row">单题宿主冷启动开销</th>
+            <td><strong>22–71 秒</strong>（计入题目墙钟时限）</td>
+            <td><strong>&lt; 1 秒</strong>（轻量 Python 直跑）</td>
+            <td>&lt; 1 秒</td>
+            <td>CLI 轻量启动</td>
+          </tr>
+          <tr>
+            <th scope="row">可编辑架构表面</th>
+            <td>仅外挂 <code>plugin/**</code>（宿主内核与工具集冻结）</td>
+            <td>全部 16 个源码：<code>runtime/</code>、<code>middleware/</code>、<code>tools/</code>、<code>prompts/</code>、<code>skills/</code></td>
+            <td>同左（新增了 <code>python</code> 工具与 <code>context_guard</code> 中间件）</td>
+            <td><code>CLAUDE.md</code>、5 个领域 <code>SKILL.md</code>、<code>commands/</code>、<code>output-styles/</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 同源 20 道训练题：基线与最优版逐题分叉证据 -->
+  <div class="round-analysis">
+    <h3>同机同源 20 道训练题：基线与最优候选逐题分叉拆解</h3>
+    <p class="copy">对齐 <strong>WorkSwarm（1204/1205/1206 共 4 批基线 + 4 批最优候选）</strong> 与 <strong>MiniAgent 1207（基线 + 最优候选）</strong> 的逐题轨迹（20 道题 ID 与校验值完全一致）：</p>
+    <div class="failures">
+      <div class="failure">
+        <h4>① 基线分叉题（MiniAgent 13/20 vs WorkSwarm 1206 基线 9/20）</h4>
+        <p>两版基线在 14 道题上结果一致；6 道分叉题中 MiniAgent 独过 5 道、WorkSwarm 独过 1 道（另在 1206 基线中 <code>query-optimize</code>、<code>large-scale-text-editing</code>、<code>hf-model-inference</code> 两边均记 0 分）。若只看 Harbor Verifier 原始分，MiniAgent 为 <strong>15/20</strong>，WorkSwarm 为 <strong>11/20</strong>（两边各有 2 道已做对却因 Agent 超时被清零）：</p>
+        <div class="gridtable failure-details" role="region" tabindex="0">
+          <table>
+            <thead><tr><th>分叉题目</th><th>WorkSwarm 1206 基线</th><th>MiniAgent 1207 基线</th></tr></thead>
+            <tbody>
+              <tr><th><code>fix-ocaml-gc</code></th><td><span class="fail-tag">超时计 0</span>（3,608s，<strong>verifier 1 分</strong>）</td><td><span class="pass-tag">通过</span>（2,300s）</td></tr>
+              <tr><th><code>build-cython-ext</code></th><td><span class="fail-tag">超时计 0</span>（904s，<strong>verifier 1 分</strong>）</td><td><span class="pass-tag">通过</span>（474s）</td></tr>
+              <tr><th><code>gcode-to-text</code></th><td><span class="fail-tag">超时计 0</span>（904s，verifier 0 分）</td><td><span class="pass-tag">通过</span>（844s）</td></tr>
+              <tr><th><code>compile-compcert</code></th><td><span class="fail-tag">超时计 0</span>（2,404s，verifier 0 分）</td><td><span class="pass-tag">通过</span>（1,516s）</td></tr>
+              <tr><th><code>count-dataset-tokens</code></th><td><span class="fail-tag">验收未过</span>（638s，79566 vs 79586）</td><td><span class="pass-tag">通过</span>（445s）</td></tr>
+              <tr><th><code>sanitize-git-repo</code></th><td><span class="pass-tag">通过</span>（190s）</td><td><span class="fail-tag">验收未过</span>（343s，重写了历史）</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="failure">
+        <h4>② 最优候选分叉题（MiniAgent 17/20 vs WorkSwarm 最优 15/20）</h4>
+        <p>优化后，WorkSwarm 追回了 <code>fix-ocaml-gc</code>、<code>build-cython-ext</code>、<code>winning-avg-corewars</code>、<code>hf-model-inference</code> 等题，但在以下重耗时/高精度收尾题上暴露出不可逾越的硬天花板：</p>
+        <div class="gridtable failure-details" role="region" tabindex="0">
+          <table>
+            <thead><tr><th>关键瓶颈题</th><th>WorkSwarm 最优 (1206)</th><th>MiniAgent 最优 (1207)</th></tr></thead>
+            <tbody>
+              <tr><th><code>adaptive-rejection-sampler</code></th><td><span class="fail-tag">全批次 0/8 全灭</span>（装 R 耗 573s + 单轮写 49KB 耗 255s，899.8s 刚改完即撞 900s 超时）</td><td><span class="pass-tag">通过</span>（860.3s，凭 <code>run_elapsed_seconds</code> 在死线前 39s 收尾）</td></tr>
+              <tr><th><code>compile-compcert</code></th><td><span class="fail-tag">崩溃计 0</span>（1,930s，<code>make -j10</code> 叠加常驻宿主触发容器 OOM <code>exit -9</code>）</td><td><span class="pass-tag">稳定通过</span>（基线 1,516s / 最优 1,675s 均通过）</td></tr>
+              <tr><th><code>large-scale-text-editing</code></th><td><span class="fail-tag">超时计 0</span>（1,203s，<strong>verifier 已得 1 分</strong>，仍继续跑 <code>bench9.py</code> 被杀）</td><td><span class="pass-tag">通过</span>（739.9s，41 轮干净结束）</td></tr>
+              <tr><th><code>gcode-to-text</code></th><td><span class="fail-tag">全批次 0/8 全超时</span>（903s，64 轮图像渲染未产出 <code>out.txt</code>）</td><td>基线 <span class="pass-tag">通过</span>（844.5s）/ 最优版超时</td></tr>
+              <tr><th><code>nginx-request-logging</code></th><td><span class="pass-tag">通过</span></td><td><span class="fail-tag">验收未过</span>（日志格式多写了自定义键值前缀）</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <p class="source-links"><a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">MiniAgent 85% 最优训练轨迹</a> · <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">WorkSwarm 75% 最优训练轨迹</a></p>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 第 3 章：差距分析的结论                                               -->
+<!-- ===================================================================== -->
+<section id="sec-3" class="chapter" aria-labelledby="sec-3-title">
+  <p class="kicker">Chapter 03 · Root Cause Analysis from Trajectories</p>
+  <h2 id="sec-3-title">3. 差距分析的结论</h2>
+  <p class="copy">结合 Target 执行轨迹、Harbor 容器阶段事件与 Worker 提案轨迹，WorkSwarm 在基线和最高分上双双低于 MiniAgent 的根本原因可归纳为：<strong>运行时层的 5 项宿主开销/生命周期硬伤压低了基线</strong>，而 <strong><code>system_plugin</code> 冻结内核的编辑边界、状态盲区与百 MB 级流式轨迹噪音锁死了 Meta-Harness 的进化上限</strong>。</p>
+
+  <!-- 3.1 基线差距的五大根因 -->
+  <div class="subchapter" aria-labelledby="sec-3-1-title">
+    <h3 id="sec-3-1-title">3.1 为什么 WorkSwarm 的【基线成绩】比 MiniAgent 低？</h3>
+    <div class="failures">
+      <div class="failure">
+        <h4>根因 1 · 单题冷启动（22–71s）与常驻进程内存争抢（OOM <code>exit -9</code>）</h4>
+        <p>WorkSwarm 每道题都在容器的 <code>agent_execution</code> 计时期内冷启动完整的 <code>AgentServer</code> 并安装插件（<a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">_plugin_host.py</a>）。事件日志实测：从 <code>host_launch</code> 到发出第 1 次 <code>chat.llm_call_start</code> 固定消耗 <strong>22–71 秒</strong>（如 <code>log-summary-date-ranges</code> 首轮请求在 <code>71.1s</code> 才发出、整题 <code>124.0s</code>，而 MiniAgent 跑完同题全部 6 步仅用 <strong><code>26.7s</code></strong>）。此外，重型常驻 Python 服务在并行编译题（训练 <code>compile-compcert</code>、测试 <code>caffe-cifar-10</code>）中与编译器争抢容器内存，直接触发 Linux OOM Killer 强杀（<code>exit -9</code>），MiniAgent 全程零 OOM。</p>
+      </div>
+
+      <div class="failure">
+        <h4>根因 2 · 首轮输入膨胀约 19 倍（21,925 vs ~1,130 tokens）与无关工具干扰</h4>
+        <p>由轨迹内 <code>context.usage</code> 实测，WorkSwarm 首轮输入达 <strong>21,925 tokens</strong>：其中 <code>tools</code> Schema 独占 <strong>14,669 tokens（66.9%）</strong>，<code>system_prompt</code> 占 <strong>5,608 tokens（25.6%）</strong>，题目本身仅占 4.8%。除终端必需操作外，宿主挂载了 <code>send_file_to_user</code>、<code>todo_create</code>、<code>task_tool</code>（子 Agent）、<code>fetch_webpage</code>、<code>tool_search</code> 等大量桌面产品工具——轨迹中多次出现调用这些无关工具，既拉长每轮推理延迟（如 <code>adaptive-rejection-sampler</code> 单轮写文件耗时 255 秒），又分散终端执行注意力。</p>
+      </div>
+
+      <div class="failure">
+        <h4>根因 3 · 宿主退出强杀进程组（<code>os.killpg</code>），误杀后台交付服务</h4>
+        <p>MiniAgent 的 <a href="https://github.com/RUC-NLPIR/FlashRSI/blob/42d2a30d36e307ed8dee9ebedefeb22b0f651362/flashrsi/agents/miniagent/tools/shell.py">tools/shell.py</a> 为每次命令开启独立会话（<code>start_new_session=True</code>），且规定正常结束的命令不杀后台子进程（<code>if not completed: os.killpg(...)</code>）。而 WorkSwarm 的 <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">_plugin_host.py</a> 在任务结束关闭宿主时<strong>无条件执行 <code>os.killpg(process.pid, SIGKILL)</code></strong>：基线跑 <code>hf-model-inference</code>（Flask 服务）与测试集 <code>pypi-server</code>（8080 仓库服务）时，Agent 收尾前 <code>curl</code> 自测完全正常，宿主退出瞬间把同进程组的 <code>nohup ... &amp;</code> 守护进程一并强杀，导致随后启动的 Verifier 均因 <code>[Errno 111] Connection refused</code> 判 0 分。</p>
+      </div>
+
+      <div class="failure">
+        <h4>根因 4 · 缺乏耗时反馈 + 满 100 轮即判 <code>execution.error</code> 强制归零</h4>
+        <p>一方面，基线种子插件仅注入聊天提示 <code>"State the answer first..."</code> 且 <code>bash</code> 工具不返回累计耗时，导致 <code>fix-ocaml-gc</code>、<code>build-cython-ext</code> 等题<strong>产物已通过 Verifier（1.0 分），却因继续 <code>sleep 280</code> 轮询或重测撞上宿主超时被清零</strong>。另一方面，当跑满 <code>max_iterations=100</code> 时，宿主直接发出 <code>execution.error: Max iterations reached</code> 置为 <code>failed</code>，使训练集 <code>winning-avg-corewars</code> 四批基线全灭、测试集基线 <code>install-windows-3.11</code>（<strong>verifier 已拿 1.0 分</strong>）被判 0 分。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3.2 优化上限差距的三大瓶颈 -->
+  <div class="subchapter" aria-labelledby="sec-3-2-title">
+    <h3 id="sec-3-2-title">3.2 为什么 Meta-Harness 优化后 WorkSwarm【最高成绩】仍低于 MiniAgent？</h3>
+
+    <div class="callout">
+      <h4>瓶颈 1 · 可编辑表面（Edit Surface）的架构代差：“内核级手术” vs “受限外挂插件”</h4>
+      <p>MiniAgent 开放了全部运行时源码（<a href="https://github.com/RUC-NLPIR/FlashRSI/blob/42d2a30d36e307ed8dee9ebedefeb22b0f651362/flashrsi/agents/miniagent/components.yaml">components.yaml</a>），Worker 在第 2 轮直接对 Python 运行时动刀，从根源上消除了机制缺陷；而 WorkSwarm 在 <code>system_plugin</code> 模式下<strong>宿主内核、内置工具与 <code>_plugin_host.py</code> 完全冻结</strong>，只允许编辑外挂 <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">plugin/**</a>，对底层硬伤只能靠提示词间接“打补丁”：</p>
+    </div>
+
+    <div class="gridtable round-overview" role="region" tabindex="0" aria-label="两种 Harness 可编辑能力与实际优化手段对照">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">真实失败根因</th>
+            <th scope="col">MiniAgent 85% 选中版（内核代码级修复）</th>
+            <th scope="col">WorkSwarm 70%–75% 选中版（外挂插件受限修补）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">墙钟超时前无法感知死线</th>
+            <td>改 <code>tools/shell.py</code>，每次工具返回直接注入 <code>elapsed_seconds</code> 与整题累计 <code>run_elapsed_seconds</code>（860s 精准压线过 <code>adaptive-rejection-sampler</code>）</td>
+            <td><strong>插件拿不到宿主剩余墙钟时间</strong>；1204/1205 只能按工具调用次数（12/24/48 次）盲猜，1206 只能写静态提示词，<code>large-scale-text-editing</code> 已做对仍超时归零</td>
+          </tr>
+          <tr>
+            <th scope="row">满 100 轮或最后一轮缺收尾</th>
+            <td>改 <code>runtime/agent.py</code> 开放末轮工具并将 <code>max_turns</code> 保留为 <code>finished</code> 正常交评；新增 <code>finalize.py</code> 读精确 <code>ctx.max_turns - ctx.turn == 1/2</code></td>
+            <td><strong>无法修改宿主 <code>Max iterations</code> 报错契约</strong>，也读不到真实剩余轮数；测试集 <code>make-mips-interpreter</code>、<code>install-windows-3.11</code> 满 100 轮直接判败</td>
+          </tr>
+          <tr>
+            <th scope="row">后台守护服务被宿主退出杀死</th>
+            <td><code>tools/shell.py</code> 原生 <code>start_new_session=True</code>，无需额外处理</td>
+            <td><strong>无法改 <code>_plugin_host.py</code> 的 <code>os.killpg</code></strong>；只能在 <code>instructions.md</code> 叮嘱模型手工加 <code>setsid nohup ... &lt; /dev/null &amp;</code> 逃逸进程组</td>
+          </tr>
+          <tr>
+            <th scope="row">模型裸吐 DSML 标记 / 瞬时断连</th>
+            <td>改 <code>runtime/agent.py</code> 正则清洗 <code>&lt;｜｜DSML｜｜&gt;</code> 并自动重发恢复；改 <code>runtime/llm.py</code> 强制 <code>LLM_MAX_RETRIES &gt;= 2</code></td>
+            <td><strong>插件无法拦截 LLM 底层协议解析与重试配置</strong></td>
+          </tr>
+          <tr>
+            <th scope="row">冷启动耗时、常驻内存与冗余工具</th>
+            <td>无常驻服务开销，仅暴露精简核心工具（~1.1k tokens）</td>
+            <td><strong>插件无法削减 22–71s 启动耗时、无法释放常驻内存（仍触发 <code>exit -9</code> OOM）、未裁剪 14.6k tokens 内置工具</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="failures">
+      <div class="failure">
+        <h4>瓶颈 2 · 缺少精确时钟/轮次状态引发“提示词跷跷板效应（Prompt Seesaw）”</h4>
+        <p>由于插件层读不到真实剩余秒数与剩余轮数，无论是 <code>1204/1205</code> 的 <code>tool.call</code> 计数提醒，还是 <code>1206</code> 的静态执行守则，都陷入了 Worker 在 <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">1205 第 5 轮</a> 与 <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">1206 第 3 轮</a> 中明确记录的<strong>跷跷板困局</strong>（1208 批次起插件可读取宿主死线，见 <a href="#sec-3-3-title">3.3</a> 注记）：</p>
+        <ul>
+          <li>强化“尽早落盘、立即停止”能救回长编译超时题，但立刻导致细节严苛题（<code>sanitize-git-repo</code>、<code>nginx-request-logging</code>、<code>polyglot-rust-c</code>、测试集 <code>fix-git</code>、<code>bn-fit-modify</code>）草率收尾或过度改写而回退；</li>
+          <li>强化“严格按评分器方式交叉验证”能修好产物错误题，又把临界耗时题重新推回超时。多轮修补相互抵消，将训练分锁死在 <code>14–15/20</code>、测试分三批一致锁死在 <code>19/30（63.33%）</code>。</li>
+        </ul>
+      </div>
+
+      <div class="failure">
+        <h4>瓶颈 3 · 轨迹落盘膨胀 13–26 倍（&gt;95% 无效流式碎片）且缺失关键上下文</h4>
+        <p>FlashRSI 框架原本的设计（<a href="https://github.com/RUC-NLPIR/FlashRSI/blob/42d2a30d36e307ed8dee9ebedefeb22b0f651362/flashrsi/algorithms/meta_harness/__init__.py">meta_harness/__init__.py</a>）是将 Target 返回的 <code>Trajectory.messages</code> 原样落盘并整目录拷给 Worker 分析：</p>
+        <ul>
+          <li><strong>MiniAgent（上游原版未改）</strong>：单轮 20 题轨迹仅 <strong>3.5–5.1 MB</strong>（干净的 OpenAI <code>system/user/assistant/tool</code> 对话列表，第 1 条即为完整 System Prompt 原文；唯一缺点是超时题无增量落盘只剩首尾 2 条），Worker 能轻松细读每道错题定位底层代码 bug。</li>
+          <li><strong>WorkSwarm（本地新增 <code>system_plugin</code> 宿主适配器引入）</strong>：单轮轨迹高达 <strong>65.8–134.0 MB</strong>。Worker 无法直接阅读完整对话，只能写脚本抽样尾部报错；在精简 Worker 提示词去掉事件点名后，<code>1206</code> 批次五轮提案 100% 退化为只改 <code>instructions.md</code> 纯文本。</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 轨迹落盘字节拆解与来源说明 -->
+    <div class="round-analysis">
+      <h4>附：WorkSwarm 与 MiniAgent 落盘轨迹结构及 134 MB 文件实测字节拆解</h4>
+      <p class="copy">核对仓库 <code>git diff 42d2a30</code> 可确认：上游原版 <code>jiuwenswarm</code> 仅使用轻量 <code>process_sdk</code> 模式；当前百 MB 级轨迹源自本地新增的 <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">_plugin_host.py</a> <code>_WireSink.send()</code>——代码中<strong>给超时恢复用的实时日志 <code>workswarm-events.jsonl</code>（第 314–325 行）做了流式去重与 <code>&gt;8192</code> 字节截断，导致超时题恢复出的轨迹反而极度干净（如 8 轮仅 57 条 / 69.6 KB）；但正常完成路径（第 310 行 <code>self.chat_events.append(event)</code>）却在过滤前把给 Web 前端打字机渲染用的每一帧 chunk 全量塞进了主轨迹</strong>。</p>
+
+      <div class="gridtable round-overview" role="region" tabindex="0" aria-label="WorkSwarm 00010-candidate.json 实测字节构成拆解">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">落盘事件类型（实测 <code>1206/00010-candidate.json</code>，磁盘 134.0 MB / 纯载荷 86.58 MB）</th>
+              <th scope="col">消息条数</th>
+              <th scope="col">纯载荷体积</th>
+              <th scope="col">体积占比</th>
+              <th scope="col">对 Meta-Harness 轨迹分析的实际价值诊断</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><code>chat.reasoning</code>（逐词思考流帧）</th>
+              <td>204,719</td>
+              <td><strong>78.41 MB</strong></td>
+              <td class="fail-tag">90.6%</td>
+              <td><strong>外壳全属冗余泡沫</strong>：把全部思考纯文本拼接起来仅 <strong>1.01 MB</strong>；其余 <strong>77.40 MB</strong> 全是每 1–3 个 token 重复包裹的 JSON 信封（膨胀 <strong>77.6 倍</strong>）</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>context.usage</code>（每轮上下文监控大对象）</th>
+              <td>411</td>
+              <td>2.34 MB</td>
+              <td>2.7%</td>
+              <td><strong>绝大部分冗余</strong>：每轮重复输出 ~6KB 监控衍生字段，保留首末轮摘要即可；且<strong>只有 token 计数，没有落盘实际拼出的 System Prompt 与 Tools 原文</strong></td>
+            </tr>
+            <tr>
+              <th scope="row"><code>chat.delta</code>（逐词正文流帧）</th>
+              <td>3,032</td>
+              <td>1.15 MB</td>
+              <td>1.3%</td>
+              <td><strong>100% 重复无用</strong>：拼接后的完整回复已原样存在于 <code>chat.llm_call_end</code>（仅 0.27 MB）</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>chat.usage_metadata</code> + <code>chat.tool_update</code></th>
+              <td>1,015</td>
+              <td>1.03 MB</td>
+              <td>1.2%</td>
+              <td><strong>重复</strong>：分别与末尾 <code>chat.usage_summary</code>（0.01 MB）及前一条 <code>chat.tool_call</code> 参数完全重叠</td>
+            </tr>
+            <tr>
+              <th scope="row">核心有效事件合计（<code>tool_call/result</code> + <code>llm_call_end</code> + <code>HarborVerifier</code> + 宿主状态）</th>
+              <td>~2,690</td>
+              <td><strong>~3.65 MB</strong></td>
+              <td class="pass-tag">4.2%</td>
+              <td><strong>真正有用的执行证据</strong>：若将思考文本按轮合并为单个字符串（1.01 MB）并补齐正常题每步的 <code>elapsed_s</code>，整份 134 MB 文件可无损压至 <strong>~4.6 MB</strong>（缩小 96% 以上）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3.3 改进路线建议 -->
+  <div class="subchapter" aria-labelledby="sec-3-3-title">
+    <h3 id="sec-3-3-title">3.3 打破 WorkSwarm 基线劣势与 75% / 63.33% 天花板的改进清单</h3>
+    <div class="failures-3">
+      <div class="failure">
+        <h4>1. 修复宿主适配器确定性失分</h4>
+        <ul>
+          <li>将 <code>AgentServer</code> 启动与插件激活前置到 Harbor <code>agent_setup</code> 或预热复用，不再吞噬单题 22–71s 执行时限；</li>
+          <li>调整 <code>_stop_host</code> 进程清理策略（或令内置 <code>bash</code> 工具开启独立会话），停止误杀后台交付服务；</li>
+          <li>将 <code>Max iterations (100) reached</code> 视作 best-effort 完成交由 Verifier 判分，不再直接置 <code>failed</code> 归零。</li>
+        </ul>
+      </div>
+      <div class="failure">
+        <h4>2. 补齐系统插件的状态与工具裁剪权</h4>
+        <ul>
+          <li>在 <code>tool.call</code> / <code>prompt.*</code> 事件载荷或 <code>Ops</code> 中暴露宿主 <code>elapsed_s</code>、<code>timeout_s</code>、<code>turn</code>、<code>max_turns</code>，让插件能实现精确压线收尾，消除盲猜计数带来的提示词跷跷板；</li>
+          <li>确认并启用通过 <code>tool.register</code> / <code>prompt.compose</code> 过滤无关桌面工具，将首轮 14.6k 工具 tokens 压回核心终端工具集。</li>
+        </ul>
+        <p class="source-links">1208 minimal 模式批次已部分验证第 1 条：插件通过 <code>FLASHRSI_CASE_DEADLINE_MONOTONIC_NS</code> 实现实时倒计时后，训练超时由 5 道降至 1 道（<a href="#ws-1208">批次记录</a>）；剩余轮数与工具裁剪尚未验证。</p>
+      </div>
+      <div class="failure">
+        <h4>3. <code>_WireSink</code> 落盘轨迹折叠降噪</h4>
+        <ul>
+          <li>在 <a href="../%E5%BD%92%E6%A1%A3%E8%AF%B4%E6%98%8E.md" title="本地引用见归档说明">_plugin_host.py</a> 中按 <code>execution_id</code> 将 <code>chat.reasoning</code> 合并进 <code>chat.llm_call_end</code>，剔除 <code>chat.delta</code>、<code>chat.tool_update</code> 与冗余 <code>context.usage</code>；</li>
+          <li>统一保留每条事件的相对秒数 <code>elapsed_s</code>，并记录首轮实际生效的 System Prompt 摘要，把单轮轨迹从百 MB 级压回 ~4.5 MB。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="shell">
+  <span>FlashRSI · WorkSwarm &amp; MiniAgent 实验与轨迹根因报告（更新至 2026-12-09）</span>
+  <a href="FlashRSI%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.html#plan">返回 FlashRSI 调研报告</a>
+</footer>
+
+<script>
+const charts = [...document.querySelectorAll('.card')];
+
+function draw(card) {
+  const canvas = card.querySelector('canvas');
+  if (!canvas) return;
+  const {width, height} = canvas.getBoundingClientRect();
+  if (width <= 0 || height <= 0) return;
+  const data = Array.from(card.querySelectorAll('tr[data-score]'), row => ({
+    score: Number(row.dataset.score), selected: row.dataset.selected === 'true',
+  }));
+  if (data.length < 2) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(dpr, dpr);
+
+  const left = 40, right = width - 12, top = 13, bottom = height - 37;
+  const x = round => left + round * (right - left) / (data.length - 1);
+  const y = score => bottom - (score - .3) * (bottom - top) / .6;
+  ctx.font = '11px "PingFang SC", sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#4b5d54';
+  ctx.strokeStyle = '#e0e5dc';
+  for (let tick = 30; tick <= 90; tick += 10) {
+    const position = y(tick / 100);
+    ctx.beginPath();
+    ctx.moveTo(left, position);
+    ctx.lineTo(right, position);
+    ctx.stroke();
+    ctx.fillText(tick + '%', left - 5, position);
+  }
+  ctx.textAlign = 'center';
+  data.forEach((_, index) => ctx.fillText(String(index), x(index), bottom + 12));
+  ctx.fillText('训练试验轮次', (left + right) / 2, height - 7);
+  ctx.lineWidth = 1.6;
+  const strokeColor = card.dataset.target === 'workswarm' ? '#48638e'
+    : card.dataset.target === 'claude_code' ? '#9a482e' : '#126b5e';
+  ctx.strokeStyle = strokeColor;
+  ctx.beginPath();
+  data.forEach(({score}, index) => {
+    if (index === 0) ctx.moveTo(x(index), y(score));
+    else ctx.lineTo(x(index), y(score));
+  });
+  ctx.stroke();
+  data.forEach(({score, selected}, index) => {
+    const px = x(index), py = y(score);
+    ctx.beginPath();
+    if (selected) {
+      ctx.moveTo(px, py - 5);
+      ctx.lineTo(px + 5, py);
+      ctx.lineTo(px, py + 5);
+      ctx.lineTo(px - 5, py);
+      ctx.closePath();
+      ctx.fillStyle = '#fffefa';
+      ctx.fill();
+      ctx.strokeStyle = '#9a482e';
+      ctx.stroke();
+    } else {
+      ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+      ctx.fillStyle = strokeColor;
+      ctx.fill();
+    }
+  });
+}
+
+const refresh = () => charts.forEach(draw);
+window.addEventListener('resize', refresh);
+window.addEventListener('beforeprint', refresh);
+document.addEventListener('toggle', refresh, true);
+refresh();
+</script>
+</body>
+</html>

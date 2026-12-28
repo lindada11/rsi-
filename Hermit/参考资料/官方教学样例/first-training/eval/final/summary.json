@@ -1,0 +1,12 @@
+{
+ "adapter": "final",
+ "commit": "230e0f18ec314cd15ca0c0002e5899c0b0108bcb",
+ "tasks": 2,
+ "repeats": 1,
+ "mean_score": 1.0,
+ "solved_once": 1.0,
+ "cost_usd": 0.0,
+ "unknown_cost_tasks": 0,
+ "errors": 0,
+ "wall_s": 0.0
+}
