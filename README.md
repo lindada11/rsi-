@@ -76,6 +76,7 @@
 
 ## 综述与共用资料
 
+- [GEPA 反思式优化课程](%E7%BB%BC%E8%BF%B0%E4%B8%8E%E5%AF%B9%E6%AF%94/GEPA-%E5%8F%8D%E6%80%9D%E5%BC%8F%E4%BC%98%E5%8C%96%E8%AF%BE%E7%A8%8B.md) · 论文与源码对照、逐题 Pareto 手算、WorkSwarm Harness 接入设计。
 - [RSI 项目全景调研与综述整合](%E7%BB%BC%E8%BF%B0%E4%B8%8E%E5%AF%B9%E6%AF%94/rsi-project-survey-2026-10-12.md)
 - [面向 Agent RSI 框架的项目筛选与架构参考](%E7%BB%BC%E8%BF%B0%E4%B8%8E%E5%AF%B9%E6%AF%94/agent-rsi-framework-selection-2026-10-12.md)
 - [七个自演进 Agent 与 Harness 项目技术调研](%E7%BB%BC%E8%BF%B0%E4%B8%8E%E5%AF%B9%E6%AF%94/%E4%B8%83%E4%B8%AA%E8%87%AA%E6%BC%94%E8%BF%9BAgent%E4%B8%8EHarness%E9%A1%B9%E7%9B%AE%E6%8A%80%E6%9C%AF%E8%B0%83%E7%A0%94-2026-10-14.md)
