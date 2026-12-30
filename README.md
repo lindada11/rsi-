@@ -1,6 +1,6 @@
 # RSI 调研报告归档
 
-这里汇集已有的递归式自我改进（RSI）项目调研、Agent 运行时专题、实验数据和跨项目综述。索引覆盖 **39 个专题目录**，包括 **35 份项目主报告**、**3 份项目总结**和 **1 个协同优化框架设计专题**。
+这里汇集已有的递归式自我改进（RSI）项目调研、Agent 运行时专题、实验数据和跨项目综述。索引覆盖 **40 个专题目录**，包括 **35 份项目主报告**、**3 份项目总结**、**1 个协同优化框架设计专题**和 **1 个 HTML 课程专题**。
 
 项目表可直达原报告、汇报稿、实验数据和配套材料。已有源码引用尽量对应报告采用的上游版本。论文结果、历史本地验证和教学案例仍以原文的证据说明为准。HTML 报告可下载到本地浏览器打开，整仓下载可同时取得相对链接需要的附件。
 
@@ -30,6 +30,7 @@
 | OOHarness | [项目总结](OOHarness/%E6%80%BB%E7%BB%93.md)（仅有总结稿） | [实验数据](OOHarness/%E5%AE%9E%E9%AA%8C%E6%95%B0%E6%8D%AE.md) | [参考资料](OOHarness/%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99/) |
 | PenguinHarness | [项目调研报告](PenguinHarness/%E9%A1%B9%E7%9B%AE%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.md) | [实验数据](PenguinHarness/%E5%AE%9E%E9%AA%8C%E6%95%B0%E6%8D%AE.md) | [汇报版](PenguinHarness/%E6%B1%87%E6%8A%A5%E7%89%88.md) · [参考资料](PenguinHarness/%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99/) |
 | Qwen-Planner-Agent | [项目调研报告](Qwen-Planner-Agent/%E9%A1%B9%E7%9B%AE%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.md) | [实验数据](Qwen-Planner-Agent/%E5%AE%9E%E9%AA%8C%E6%95%B0%E6%8D%AE.md) | [参考资料](Qwen-Planner-Agent/%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99/) |
+| RHE | [行为准则驱动的 Harness 演化 · HTML 离线课程](RHE/RHE-Harness-Evolution.html)（下载后用浏览器打开） | 课程内解读论文实验 | [arXiv v1](https://arxiv.org/abs/2612.33053v1) · 未发现官方实现仓库 |
 | RRSI | [项目调研报告](RRSI/%E9%A1%B9%E7%9B%AE%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.md) | [实验数据](RRSI/%E5%AE%9E%E9%AA%8C%E6%95%B0%E6%8D%AE.md) | [汇报版](RRSI/%E6%B1%87%E6%8A%A5%E7%89%88.md) · [参考资料](RRSI/%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99/) |
 | RSI Arena | [项目调研报告](RSI%20Arena/%E9%A1%B9%E7%9B%AE%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.md) | [实验数据](RSI%20Arena/%E5%AE%9E%E9%AA%8C%E6%95%B0%E6%8D%AE.md) | [参考资料](RSI%20Arena/%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99/) |
 | RSI-Anything | [项目调研报告](RSI-Anything/%E9%A1%B9%E7%9B%AE%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.md) | [实验数据](RSI-Anything/%E5%AE%9E%E9%AA%8C%E6%95%B0%E6%8D%AE.md) | [汇报版](RSI-Anything/%E6%B1%87%E6%8A%A5%E7%89%88.md) · [参考资料](RSI-Anything/%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99/) |
