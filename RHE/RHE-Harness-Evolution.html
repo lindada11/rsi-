@@ -3,487 +3,564 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="RHE 中文课程。用一条虚构故障轨迹贯穿行为准则、分层经验记忆、双编辑器和候选评估。">
-  <title>RHE｜用行为准则演化 Agent Harness</title>
+  <meta name="description" content="从一次虚构的 CSV 修复失败出发，走完 RHE 的证据诊断、行为准则、分层记忆、双轨修改、评估与复用。">
+  <title>RHE 实战课｜从一次假绿测试到可复用的 Harness 改进</title>
   <style>
     :root {
       color-scheme: light;
-      --ink: #16243a; --muted: #4a5870; --accent: #a0441c; --link: #204e8b;
-      --paper: #faf8f2; --surface: #fffdf8; --line: #d7d4c9;
-      --blue: #e8eef6; --rust: #f9eee5; --green: #e8eee5;
-      --body: "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", "SimSun", Georgia, serif;
-      --ui: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+      --paper: #f6f3eb;
+      --white: #fffcf6;
+      --ink: #242824;
+      --muted: #4f5b52;
+      --line: #cecac0;
+      --deep: #184f43;
+      --green: #e6f0e6;
+      --warm: #f9e9ce;
+      --rust: #79351e;
+      --code: #20312c;
+      --body: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Hiragino Sans GB", sans-serif;
+      --serif: "Songti SC", "Noto Serif CJK SC", SimSun, Georgia, serif;
       --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
     }
     *, *::before, *::after { box-sizing: border-box; }
-    html { scroll-padding-top: 1.2rem; }
-    body { margin: 0; background: var(--paper); color: var(--ink); font: 1.07rem/1.82 var(--body); }
-    a { color: var(--link); text-underline-offset: .18em; }
-    a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
-      outline: 2px solid var(--accent); outline-offset: 4px;
+    html { background: var(--paper); scroll-padding-top: 1.4rem; }
+    body { margin: 0; color: var(--ink); font: 1rem/1.75 var(--body); }
+    a { color: var(--deep); text-underline-offset: .18em; }
+    a:hover { color: var(--rust); }
+    :focus-visible { outline: 2px solid var(--rust); outline-offset: 4px; }
+    :target { scroll-margin-top: .6rem; }
+    h1, h2, h3, h4, h5, p, dl, ul, ol, figure, pre, blockquote { margin: 0; }
+    p, ul, ol, dl, figure, pre, blockquote { margin-block: .85rem; }
+    li + li { margin-top: .25rem; }
+    ul, ol { padding-inline-start: 1.45em; }
+    h1, h2 { font-family: var(--serif); font-weight: 780; line-height: 1.23; }
+    h1 { max-width: 23ch; font-size: clamp(2.25rem, 5vw, 4rem); letter-spacing: -.045em; }
+    h1 > span { display: block; }
+    .quote { white-space: nowrap; }
+    h2 { font-size: clamp(1.85rem, 3.2vw, 2.75rem); letter-spacing: -.035em; }
+    h3 { font-size: clamp(1.25rem, 2.5vw, 1.62rem); line-height: 1.46; }
+    h4 { font-size: 1.11rem; line-height: 1.5; margin-top: 1.15rem; }
+    h5 { font-size: 1rem; }
+    code, samp, kbd { font: .89em/1.5 var(--mono); overflow-wrap: anywhere; }
+    p code, li code, td code, dd code, th code { padding: .07em .23em; background: #ecebe1; border-radius: .18em; }
+    pre { padding: .8rem 1rem; background: var(--code); color: #f3f6ec; border-radius: .25rem; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; font: .9rem/1.6 var(--mono); }
+    pre code { font: inherit; }
+    .skip { position: absolute; inset-inline-start: 1rem; top: -5rem; padding: .5rem .8rem; background: var(--white); z-index: 3; }
+    .skip:focus { top: .75rem; }
+    .wrap { width: min(100% - 4rem, 76rem); margin-inline: auto; }
+    .masthead { padding: 2.25rem 0 2.55rem; background: var(--white); border-bottom: 1px solid var(--line); border-top: .38rem solid var(--deep); }
+    .kicker { margin: 0 0 .8rem; color: var(--deep); font-weight: 720; font-size: .95rem; }
+    .lead { max-width: 49rem; margin: 1.15rem 0 0; font-size: 1.13rem; }
+    .scope { max-width: 49rem; margin: .8rem 0 0; font-size: .91rem; color: var(--muted); }
+    .layout { display: grid; grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr); align-items: start; gap: clamp(1.5rem, 4vw, 3.8rem); }
+    nav { position: sticky; top: 1.4rem; align-self: start; margin-top: 2.5rem; padding: .15rem 0 .15rem .95rem; border-left: 2px solid var(--line); }
+    nav p { margin: 0 0 .45rem; color: var(--muted); font-size: .87rem; font-weight: 700; }
+    nav ul { list-style: none; margin: 0; padding: 0; }
+    nav li + li { margin-top: .13rem; }
+    nav a { display: inline-block; padding: .15rem .16rem; font-size: .93rem; text-decoration-thickness: 1px; }
+    main { min-width: 0; padding: 2.35rem 0 3.25rem; }
+    .chapter + .chapter { margin-top: 3.1rem; padding-top: 2.1rem; border-top: 1px solid var(--line); }
+    .step { padding: 1.45rem 0; border-top: 1px solid var(--line); }
+    .step:first-of-type { margin-top: 1.45rem; }
+    .step:last-child { padding-bottom: 0; }
+    .step h3 span { display: inline-block; width: 2.15em; color: var(--deep); font: 700 .82em/1 var(--mono); }
+    .step h3:target { background: var(--green); }
+    .step-io { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .17rem .85rem; margin-block: .75rem .95rem; }
+    .step-io dt { color: var(--deep); font-weight: 700; }
+    .step-io dd { margin: 0; }
+    .note, .formula { padding: .65rem 1rem; margin: .95rem 0; border-left: .25rem solid var(--deep); background: var(--green); }
+    .note p, .formula p { margin-block: .35rem; }
+    .fiction { border-color: var(--rust); background: var(--warm); }
+    .fiction strong { color: var(--rust); }
+    .equation { font: 700 1rem/1.55 var(--mono); overflow-wrap: anywhere; }
+    .source, figcaption { font-size: .88rem; color: var(--muted); }
+    .flow { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }
+    .flow li { position: relative; margin: 0; min-width: 0; }
+    .flow li::after { position: absolute; color: var(--deep); font-weight: 800; pointer-events: none; }
+    @media (min-width: 741px) {
+      .flow li:nth-child(-n+3)::after { content: "→"; inset-inline-end: -.74rem; top: .63rem; }
+      .flow li:nth-child(4)::after { content: "↓"; inset-inline-end: .8rem; bottom: -1rem; }
+      .flow li:nth-child(5) { grid-area: 2 / 4; }
+      .flow li:nth-child(6) { grid-area: 2 / 3; }
+      .flow li:nth-child(7) { grid-area: 2 / 2; }
+      .flow li:nth-child(8) { grid-area: 2 / 1; }
+      .flow li:nth-child(n+5):nth-child(-n+7)::after { content: "←"; inset-inline-start: -.74rem; top: .63rem; }
     }
-    :target { scroll-margin-top: .75rem; }
-    p, li, dd, td, th, a { overflow-wrap: anywhere; }
-    h1, h2, h3, h4 { line-height: 1.35; }
-    h1 { margin: .55rem 0 1rem; font-size: clamp(2.05rem, 5vw, 4.35rem); letter-spacing: -.045em; }
-    h2 { margin: 0 0 1.2rem; font-size: clamp(1.65rem, 3vw, 2.5rem); }
-    h3 { margin: 1.65rem 0 .65rem; font-size: 1.35rem; }
-    h4 { margin: 1.2rem 0 .45rem; font-size: 1.13rem; }
-    p { margin: .55rem 0 1rem; }
-    ul, ol { padding-inline-start: 1.4rem; }
-    li + li { margin-top: .4rem; }
-    code, samp { font-family: var(--mono); font-size: .86em; overflow-wrap: anywhere; }
-    code { padding: .1em .27em; background: var(--blue); border-radius: .17rem; }
-    .skip { position: absolute; left: 1rem; top: 1rem; z-index: 2; padding: .4rem .8rem; background: var(--surface); transform: translateY(-200%); }
-    .skip:focus { transform: none; }
-    .wrap { width: min( calc(100% - 3rem), 78rem ); margin-inline: auto; }
-    .hero { background: var(--ink); color: var(--paper); padding: clamp(2rem, 6vw, 4.8rem) 0 clamp(1.8rem, 4.5vw, 3.4rem); border-bottom: .36rem solid #ba6a3c; }
-    .hero a { color: #f7c4a6; }
-    .hero .lead { max-width: 55rem; font-size: clamp(1.06rem, 2.6vw, 1.3rem); }
-    .hero .meta { display: flex; flex-wrap: wrap; gap: .15rem 1.5rem; color: #d7e0ee; }
-    .meta, .kicker, nav, .stamp, .source, summary { font-family: var(--ui); }
-    .meta, .source { font-size: .87rem; }
-    .kicker { margin: 0; font-size: .85rem; font-weight: 700; letter-spacing: .11em; color: #f0b38e; }
-    .english { margin: 0; max-width: 53rem; color: #cbd5e6; font-size: .98rem; font-style: italic; }
-    .layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: clamp(1.55rem, 4vw, 4rem); align-items: start; }
-    aside { padding-top: 2.45rem; position: sticky; top: 0; min-width: 0; }
-    nav { border-block: 1px solid var(--line); padding: .75rem 0; font-size: .92rem; }
-    nav a { display: block; padding: .35rem .45rem; color: var(--ink); text-decoration: none; border-left: 2px solid transparent; }
-    nav a:hover, nav a:focus-visible { border-left-color: var(--accent); background: var(--rust); }
-    .chapter { padding: 2.4rem 0; border-bottom: 1px solid var(--line); }
-    .index { color: var(--accent); font: 700 .92rem/1 var(--mono); margin-inline-end: .5rem; }
-    .stamp { color: var(--accent); font-size: .82rem; font-weight: 700; letter-spacing: .07em; margin-bottom: .45rem; }
-    .muted, .source { color: var(--muted); }
-    figure { margin: 0 0 1.5rem; }
-    figcaption { font-size: .9rem; color: var(--muted); margin-top: .55rem; }
-    .flow { padding: clamp(.75rem, 2.8vw, 1.55rem); background: var(--surface); border: 1px solid var(--line); border-top: .25rem solid var(--accent); }
-    .flow-row { display: grid; grid-template-columns: minmax(0, 1fr) 1.5rem minmax(0, 1fr) 1.5rem minmax(0, 1fr); align-items: stretch; gap: .28rem; }
-    .flow-row.follow { direction: rtl; }
-    .flow-row.follow > * { direction: ltr; }
-    .flow-node { display: block; background: var(--blue); color: var(--ink); padding: .75rem .85rem; text-decoration: none; border: 1px solid #c7d3e2; }
-    a.flow-node:hover { border-color: var(--link); text-decoration: underline; }
-    .flow-node b { display: block; font-family: var(--ui); line-height: 1.38; }
-    .flow-node small { display: block; margin-top: .3rem; font-size: .83rem; line-height: 1.5; color: var(--muted); }
-    .flow-node em { font: 700 .78rem var(--mono); color: var(--accent); margin-inline-end: .4rem; }
-    .flow-node.warm { background: var(--rust); border-color: #e2c9b8; }
-    .flow-node.green { background: var(--green); border-color: #c7d5c3; }
-    .arrow, .join { color: var(--accent); display: grid; place-content: center; font: 700 1.2rem/1.3 var(--ui); }
-    .arrow::before { content: "→"; }
-    .follow .arrow::before { content: "←"; }
-    .join { display: block; min-height: 2rem; text-align: end; font-size: .83rem; padding: .4rem .85rem; }
-    .return { padding: .65rem .85rem; margin-top: .75rem; background: var(--paper); font: .87rem/1.55 var(--ui); }
-    .returns { color: var(--accent); font-weight: 700; }
-    .table-box { overflow-x: auto; border: 1px solid var(--line); margin: .85rem 0 1rem; }
-    table { width: 100%; border-collapse: collapse; background: var(--surface); font: .9rem/1.57 var(--ui); }
-    table.wide { min-width: 37rem; }
-    th, td { text-align: left; vertical-align: top; padding: .62rem .7rem; border-block-end: 1px solid var(--line); }
-    thead { background: var(--blue); }
-    tbody tr:last-child > * { border-block-end: 0; }
-    tbody tr:nth-child(even) { background: #f7f5ee; }
-    tr.winner { background: var(--green) !important; }
-    caption { padding: .55rem .7rem; text-align: left; background: var(--paper); color: var(--muted); }
-    .num { font: .82rem/1.55 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .step { padding: 0 0 .9rem; border-bottom: 1px solid var(--line); }
-    .step:last-child { padding-bottom: 0; border: 0; }
-    .step dl, .case dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .4rem 1rem; margin: .65rem 0 1rem; }
-    dt { font-family: var(--ui); font-weight: 700; }
-    dd { margin: 0; }
-    .callout { background: var(--blue); border-inline-start: .23rem solid #4b709d; padding: .82rem 1rem; margin: 1rem 0 1.35rem; }
-    .callout.example { background: var(--rust); border-color: var(--accent); }
-    .callout.advice { background: var(--green); border-color: #507047; }
-    .callout > :last-child { margin-bottom: 0; }
-    .rule { margin: .7rem 0 1.3rem; border: 1px solid #d6c2b4; background: var(--surface); padding: .8rem 1rem; }
-    .rule dt { color: var(--accent); }
-    pre { margin: .8rem 0; background: var(--ink); color: #f4f6fa; overflow-wrap: anywhere; white-space: pre-wrap; padding: .9rem 1rem; line-height: 1.56; }
-    pre code { background: transparent; padding: 0; }
-    details { margin: 1rem 0; background: var(--surface); border: 1px solid var(--line); padding: .6rem .9rem; }
-    summary { cursor: pointer; color: var(--link); font-weight: 700; }
-    .sources li { margin-bottom: .65rem; }
-    .fine { font-size: .89rem; }
-    footer { padding: 1.5rem 0 2rem; }
-    @media (max-width: 62rem) {
-      .layout { grid-template-columns: 10.5rem minmax(0, 1fr); gap: 1.7rem; }
+    .flow a { display: block; height: 100%; padding: .5rem .55rem; background: var(--white); border: 1px solid var(--line); line-height: 1.38; text-decoration: none; }
+    .flow a:hover { border-color: var(--deep); background: var(--green); }
+    .flow b, .flow small { display: block; }
+    .flow small { margin-top: .2rem; color: var(--muted); }
+    .flow em { font: 750 .83em/1 var(--mono); margin-inline-end: .37rem; }
+    .flow-return { margin: .65rem 0 .25rem; font-weight: 650; color: var(--deep); }
+    .layers { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; margin-block: .75rem; }
+    .layer { flex: 1 1 9rem; min-width: 0; padding: .5rem .65rem; border-top: 2px solid var(--deep); background: var(--white); }
+    .layer strong, .layer small { display: block; }
+    .layer small { color: var(--muted); }
+    .connector { align-self: center; font-weight: 800; color: var(--deep); }
+    .edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .edit-grid .edit-panel { min-width: 0; padding: .75rem .9rem .35rem; background: var(--white); border-top: 2px solid var(--deep); }
+    .edit-panel p, .edit-panel pre { margin-block: .5rem; }
+    #paper-main th:first-child { min-width: 6.9rem; }
+    .table-box { max-width: 100%; margin: .95rem 0; overflow: auto; overscroll-behavior-inline: contain; border: 1px solid var(--line); background: var(--white); }
+    table { width: 100%; border-collapse: collapse; font-size: .94rem; line-height: 1.55; }
+    table.wide { min-width: 40rem; }
+    table.medium { min-width: 33rem; }
+    table.scores { min-width: 30rem; }
+    caption { text-align: start; padding: .55rem .74rem; color: var(--muted); font-size: .9rem; }
+    th, td { padding: .55rem .69rem; text-align: start; vertical-align: top; border-top: 1px solid var(--line); }
+    thead th { background: var(--green); color: #184338; }
+    tbody tr:nth-child(even) { background: #f8f6ef; }
+    tbody th { font-weight: 650; }
+    td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    tbody tr.winner { background: var(--green); }
+    details { margin-block: .86rem; padding: .62rem .85rem; border: 1px solid var(--line); background: var(--white); }
+    details summary { color: var(--deep); font-weight: 700; cursor: pointer; }
+    details p:last-child, details ul:last-child { margin-bottom: .2rem; }
+    .refs li + li { margin-top: .6rem; }
+    .to-top { margin-top: 2rem; font-size: .91rem; }
+    @media (max-width: 980px) {
+      .wrap { width: min(100% - 2.6rem, 76rem); }
+      .layout { grid-template-columns: minmax(8rem, 10rem) minmax(0, 1fr); gap: 1.35rem; }
+      .edit-grid { grid-template-columns: 1fr; gap: .8rem; }
     }
-    @media (max-width: 49rem) {
+    @media (max-width: 740px) {
       .wrap { width: calc(100% - 2rem); }
+      .masthead { padding-block: 1.65rem 1.45rem; }
+      .lead { font-size: 1.04rem; }
       .layout { display: block; }
-      aside { position: static; padding-top: 1.15rem; }
-      nav { display: flex; flex-wrap: wrap; gap: .15rem .35rem; padding: .4rem 0; }
-      nav a { padding: .35rem .5rem; }
-      .chapter { padding-block: 1.8rem; }
+      nav { position: static; margin-top: 1.15rem; padding-left: .75rem; }
+      nav ul { display: flex; flex-wrap: wrap; gap: .15rem .8rem; }
+      nav li + li { margin: 0; }
+      main { padding-top: 1.55rem; }
+      .chapter + .chapter { margin-top: 2.3rem; padding-top: 1.5rem; }
+      .flow { grid-template-columns: 1fr; gap: .55rem; }
+      .flow a { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; }
+      .flow small { margin: .1rem 0; }
+      #paper-main th:first-child { position: sticky; inset-inline-start: 0; background: var(--white); box-shadow: 1px 0 var(--line); }
+      #paper-main thead th:first-child { background: var(--green); }
     }
-    @media (max-width: 32rem) {
-      .hero { padding-block: 1.55rem; }
-      .flow-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
-      .flow-row.follow { direction: ltr; }
-      .arrow { min-height: 1.3rem; }
-      .arrow::before, .follow .arrow::before { content: "↓"; }
-      .join { text-align: center; padding-inline: .15rem; }
-      .step dl, .case dl { column-gap: .65rem; }
-      th, td { padding: .55rem; }
-      .rule { padding-inline: .65rem; }
+    @media (max-width: 440px) {
+      h1 { font-size: 2rem; }
+      .masthead { padding-top: 1.35rem; }
+      .layers { display: grid; }
+      .connector { justify-self: center; transform: rotate(90deg); }
+      pre { padding-inline: .7rem; }
     }
     @media print {
-      :root { --paper: #fff; --surface: #fff; }
-      .wrap { width: 100%; }
-      .hero { background: #fff; color: #000; padding-block: .4rem; }
-      .hero a, .hero .meta, .english, .kicker { color: #000; }
-      aside, footer, .skip { display: none; }
-      .layout { display: block; }
-      table.wide { min-width: 0; }
-      .flow, tr, .callout { break-inside: avoid; }
+      :root { --paper: white; --white: white; }
+      nav, .skip, .to-top { display: none; }
+      .layout, .wrap { display: block; width: 100%; }
+      .masthead { padding: 0 0 .5rem; }
+      table.wide, table.medium, table.scores { min-width: 0; }
+      th, td { padding: .3rem; }
       .table-box { overflow: visible; }
+      h2, h3, h4 { break-after: avoid; }
+      pre { color: var(--ink); background: #eee; }
     }
   </style>
 </head>
 <body id="top">
-<a class="skip" href="#main">跳到正文</a>
-<header class="hero">
-  <div class="wrap">
-    <p class="kicker">RSI 技术课程 · RHE</p>
-    <h1>用行为准则演化<br>Agent Harness</h1>
-    <p class="english" lang="en">From Failures to Evolution: Behavioral Rubrics for Self-Evolving Agent Harnesses</p>
-    <p class="lead">一次工具超时，究竟应该重试、查状态，还是报告结果未知？RHE 先把执行证据写成下一次也适用的行为要求，再让两个编辑器分别实现它，由任务评测决定哪版 Harness 留下来。</p>
-    <div class="meta"><span>arXiv v1 · 2026-12-20</span><span>资料核对 · 2026-12-30</span><a href="#version">版本沿革与源码状态</a></div>
-  </div>
-</header>
-<div class="wrap layout">
-  <aside>
-    <nav aria-label="课程导航">
-      <a href="#flow">1. 流程</a>
-      <a href="#method">2. 逐步说明</a>
-      <a href="#example">3. 虚构案例</a>
-      <a href="#questions">4. 追问记录</a>
-      <a href="#results">5. 论文实验</a>
-      <a href="#mapping">6. WorkSwarm 映射</a>
-      <a href="#sources">7. 版本与来源</a>
+  <a class="skip" href="#intro">跳到正文</a>
+  <header class="masthead">
+    <div class="wrap">
+      <p class="kicker">RHE · 行为准则驱动的 Harness 演化</p>
+      <h1><span>Agent 说<span class="quote">“测试全绿”，</span></span><span>为什么 Bug 还在？</span></h1>
+      <p class="lead">你让 Agent 修复 CSV 导出，只有表头时也该生成一份文件。Agent 改了代码，运行测试，汇报通过。你一打开文件，还是空的。下次换个仓库，换个测试名，它又可能犯同一种错。怎么让 Agent 从这次失败中学到一条能在别处用的本领？</p>
+      <p class="scope">本课用一个<strong>虚构、未运行</strong>的修复实验手算一轮 RHE。论文实验另有出处，WorkSwarm 接入仍是设计提议。</p>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <nav aria-label="课程目录">
+      <p>课程目录</p>
+      <ul>
+        <li><a href="#intro">问题与流程</a></li>
+        <li><a href="#case">一轮修复实验</a></li>
+        <li><a href="#results">论文实验怎么读</a></li>
+        <li><a href="#workswarm">接到 WorkSwarm</a></li>
+        <li><a href="#gepa">和 GEPA 比较</a></li>
+        <li><a href="#sources">版本与来源</a></li>
+      </ul>
     </nav>
-  </aside>
-  <main id="main">
-    <section class="chapter" id="flow">
-      <h2><span class="index">01</span>流程</h2>
-      <figure aria-labelledby="flow-caption">
-        <div class="flow">
-          <div class="flow-row">
-            <a class="flow-node" href="#run"><b><em>1</em>执行与诊断</b><small>父版 + 演化任务 → 轨迹与诊断</small></a>
-            <span class="arrow" aria-hidden="true"></span>
-            <a class="flow-node warm" href="#rubric"><b><em>2</em>抽象行为准则</b><small>目标 · 上下文 · 边界 · 证据</small></a>
-            <span class="arrow" aria-hidden="true"></span>
-            <a class="flow-node" href="#memory"><b><em>3</em>检索与冻结</b><small>历史准则及其证据、实现 → 本轮快照</small></a>
-          </div>
-          <div class="join">↓ 冻结后的准则与历史参考进入两个独立编辑分支</div>
-          <div class="flow-row follow">
-            <a class="flow-node" href="#edit"><b><em>4</em>双编辑器提案</b><small>结构编辑 → S<br>指导编辑 → G</small></a>
-            <span class="arrow" aria-hidden="true"></span>
-            <a class="flow-node" href="#integrate"><b><em>5</em>判断候选组合</b><small>互补且兼容 → 新组合 C<br>其余情况 → 沿用单项评估</small></a>
-            <span class="arrow" aria-hidden="true"></span>
-            <a class="flow-node green" href="#select"><b><em>6</em>评估、选优与回写</b><small>父版与有效候选同场比较，记录各方案结果</small></a>
-          </div>
-          <div class="return"><span class="returns">↺</span> 选中的父版回到步骤 1，更新后的经验记忆供下一轮步骤 3 检索。轮次结束后冻结选中版本，重新测演化集和留出集。</div>
-        </div>
-        <figcaption id="flow-caption">按论文图 2 和算法 1 绘制。步骤 4 的有效单项在步骤 5 前取得评估记录，步骤 6 汇合已有分数与新组合分数。</figcaption>
-      </figure>
-      <p>每轮改动父版 Harness 的执行能力或运行指导，模型权重、任务、环境和评估器固定。候选必须先通过实现校验，再在同一演化任务集上跑题。没有候选提高任务成功率时保留父版，失败尝试仍可成为下轮参考。<sup><a href="#ref-paper" aria-label="来源 1">[1]</a></sup></p>
-      <div class="table-box" tabindex="0" aria-label="流程输入输出表，可横向滚动">
-        <table class="wide">
-          <thead><tr><th scope="col">步骤</th><th scope="col">做什么</th><th scope="col">关键判断</th><th scope="col">交给下一步</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">执行与诊断</th><td>让父版处理演化任务</td><td>轨迹能否支持一处 Harness 可干预的行为缺口</td><td>诊断及其证据引用</td></tr>
-            <tr><th scope="row">抽象行为准则</th><td>把缺口写成可复用的要求</td><td>适用场景、边界和可观察动作是否清楚</td><td>带证据的暂定准则</td></tr>
-            <tr><th scope="row">检索与冻结</th><td>查近邻并沿链接读取历史</td><td>复用、修订或新增</td><td>冻结准则与历史上下文</td></tr>
-            <tr><th scope="row">双编辑器提案</th><td>各自从同一父版实现</td><td>是否在允许范围且有效</td><td>独立候选、清单及单项分数</td></tr>
-            <tr><th scope="row">判断候选组合</th><td>检查两项是否可原样组合</td><td>行为互补且机械兼容</td><td>可选的新组合，或现有单项引用</td></tr>
-            <tr><th scope="row">评估、选优与回写</th><td>补测新组合，比较有效版本</td><td>是否超过本轮父版</td><td>下一轮父版及更新后的记忆</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="chapter" id="method">
-      <h2><span class="index">02</span>逐步说明</h2>
-      <div class="callout">
-        <p><strong>为什么多一层准则？</strong> 从失败直接跳到补丁，常会把某次观测、行为目标和具体实现绑在一起。一次超时可以引出「给这个 API 加三次重试」的补丁，但超时也可能发生在写入已经生效之后。先写清楚「写入结果未知时，用可观测状态区分已生效、未生效和仍未知」，就能比较提示是否足够、工具能否提供新信号，以及哪个版本能在新任务复用。</p>
-        <p><strong>两种判断各司其职。</strong> 行为准则指导编辑器该改出什么。选优看独立任务评估器给出的二元成败。即使候选更符合某条准则，选优仍要看在整组演化任务上是否改善。</p>
-      </div>
-
-      <article class="step" id="run">
-        <h3><span class="index">2.1</span>执行与诊断</h3>
-        <dl>
-          <dt>这一步</dt><dd>任务 Agent 用模型 <var>M</var> 和当前父版 <var>H<sub>t</sub></var> 跑演化集。主机取得交互轨迹与评估结果，再发起轨迹级诊断。</dd>
-          <dt>关键点</dt><dd>诊断区分实际动作、环境返回和后续状态，将观察到的问题、当时的上下文、可能改善的行为、支持证据四项留在同一条记录。论文附录 G.3 要求每次分析至多找一处有观测支持且可由 Harness 干预的缺口，证据不足时报 <code>unknown</code> 或弃权。即使任务通过，轨迹中的真实行为缺口仍可被诊断。评估结果提供上下文，故障归因需要定位到具体轨迹事件。</dd>
-          <dt>衔接</dt><dd>输入是原题、任务结果和可定位的执行证据。输出仍与这一次执行绑定，供准则合成使用。</dd>
-          <dt>索引</dt><dd class="source"><a href="https://arxiv.org/pdf/2612.33053v1#page=28">附录 E.1 · 诊断表示与证据</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=34">附录 G.3 · 项目 system 指令与 user 模板</a></dd>
-        </dl>
-      </article>
-
-      <article class="step" id="rubric">
-        <h3><span class="index">2.2</span>抽象行为准则</h3>
-        <dl>
-          <dt>这一步</dt><dd>合成阶段把诊断提炼成暂定准则 <var>ρ</var> = (<var>g</var>, <var>a</var>, <var>b</var>, <var>E</var>)。它可以用于今后具有相同条件的任务。</dd>
-          <dt>关键点</dt><dd><var>g</var> 给出期望行为，最好可从动作、返回或产物观察。<var>a</var> 定义触发情境，使编辑器知道何时生效。<var>b</var> 写出约束、例外和尚不能推断的结论，防止改善一类任务时损害其他任务。<var>E</var> 保留原始证据指针，包括能限定准则范围的反例或不确定证据。把工具名和文件路径留给具体实现，准则即可同时约束两条编辑路径。</dd>
-          <dt>衔接</dt><dd>由当前诊断生成一条暂定准则，用它查历史。找到近邻后再作复用、修订或新增决定。</dd>
-          <dt>索引</dt><dd class="source"><a href="https://arxiv.org/pdf/2612.33053v1#page=3">§3.2 · 四元组</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=37">附录 G.4 · 准则合成模板，约束泛化与证据引用</a></dd>
-        </dl>
-      </article>
-
-      <article class="step" id="memory">
-        <h3><span class="index">2.3</span>检索与冻结</h3>
-        <dl>
-          <dt>这一步</dt><dd>演化器用暂定准则检索历史经验。记忆的三层是证据 <var>E</var>、准则 <var>R</var> 和 Harness 实现 <var>I</var>，以 <var>E</var> ↔ <var>R</var> ↔ <var>I</var> 的多对多链接连接。</dd>
-          <dt>关键点</dt><dd>拼接目标、适用上下文、边界，用冻结的 <code>all-MiniLM-L6-v2</code> 编码，按余弦相似度取前三条历史准则。库里不足三条时读现有记录。再沿链接取支持或约束准则的轨迹片段，以及以往修改、校验、选优结果。相似度负责找参考，复用还要核对适用范围与证据。同一要求可复用并补证据。已有准则覆盖不当则修订。无合适覆盖则新增。之后冻结本轮准则。</dd>
-          <dt>衔接</dt><dd>编辑器得到同一冻结版本及其相关历史。演化器的经验库存可追溯的证据与尝试，任务 Agent 的部署记忆是实际参与解题的一项可编辑组件。组合候选的分数挂在实现记录上，单条准则的因果贡献仍需单独实验。</dd>
-          <dt>索引</dt><dd class="source"><a href="https://arxiv.org/pdf/2612.33053v1#page=29">附录 E.1、E.3 · 更新、向量索引与关系</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=31">算法 1 · 先检索、再更新、最后冻结</a></dd>
-        </dl>
-      </article>
-
-      <article class="step" id="edit">
-        <h3><span class="index">2.4</span>双编辑器提案</h3>
-        <dl>
-          <dt>这一步</dt><dd>结构编辑器与指导编辑器各有一个候选槽位，独立从同一父版与冻结准则状态出发。历史实现作为参考，编辑器须针对当前 Harness 适配。</dd>
-          <dt>关键点</dt><dd><strong>结构</strong>改工具实现、中间件、执行控制或子 Agent 等可执行组件，改变运行时能做的事或实际执行路径。<strong>指导</strong>改系统提示、工具描述、可复用 Skill 或部署记忆，让模型知道已有能力何时、如何用。论文比较中有组件允许列表。无可行方案可弃权。格式或预检通过只能让有效候选进入任务评估。编辑器提交的解释不参与独立计分。</dd>
-          <dt>衔接</dt><dd>得到 S 与 G 的有效版本、改动清单与评估记录。模型权重、任务定义、验证器等在两条轨道之外。</dd>
-          <dt>索引</dt><dd class="source"><a href="https://arxiv.org/pdf/2612.33053v1#page=29">附录 E.2 · 两种实现空间</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=38">附录 G.5–G.6 · 两个编辑器的范围、验证与提交模板</a></dd>
-        </dl>
-        <details>
-          <summary>论文中的两个独立实现例子</summary>
-          <p>论文的 R12 针对「shell 管道返回 0，但测试收集失败」，加入单独报告收集状态的可执行工具。R16 针对「报告有两个问题，Agent 只验证了其中一个」，在部署记忆里补充逐项核验的指导。附录用两个不同准则展示实现类型。下一节用同一条虚构准则走两条轨道。<a href="https://arxiv.org/pdf/2612.33053v1#page=32">附录 F.2</a></p>
-        </details>
-      </article>
-
-      <article class="step" id="integrate">
-        <h3><span class="index">2.5</span>判断候选组合</h3>
-        <dl>
-          <dt>这一步</dt><dd>互补性整合器读取同一行为准则下的两个实现清单、候选评估证据与上下文，判断两项能否原样组合。</dd>
-          <dt>关键点</dt><dd>先判互补、重复、冲突或缺乏证据，再检查文件、注册入口及依赖是否机械兼容。互补且兼容时从父版工作区原样应用两项改动，注册与依赖作为整体保留。单项已经补齐需求、另一项重复、冲突或证据不足时，沿用有依据的单项及其已有分数。连续两项提交的分差无法推算组合效果。</dd>
-          <dt>衔接</dt><dd>只有真组合产生一个额外的新候选 C，必须独立评估。两项都有效时，一轮最多两个单项与一个组合。</dd>
-          <dt>索引</dt><dd class="source"><a href="https://arxiv.org/pdf/2612.33053v1#page=44">附录 G.7 · 整合器模板，规定互补与机械兼容条件</a></dd>
-        </dl>
-      </article>
-
-      <article class="step" id="select">
-        <h3><span class="index">2.6</span>评估、选优与回写</h3>
-        <dl>
-          <dt>这一步</dt><dd>新候选各在同一 held-in 演化集评估一次，单项沿用已计算的评估值，父版也进入比较。成功率为官方评估器判成功的任务数 ÷ 任务数。</dd>
-          <dt>关键点</dt><dd>有效候选比父版有提升时取最高分，否则继续用父版。这个目标控制总体通过率，单项仍可能退步。回写本轮证据、准则版本、已评估实现及结果，未入选的已评估实现和失败尝试可以帮助下轮避开已知问题。</dd>
-          <dt>衔接</dt><dd>下一轮使用选中的 <var>H<sub>t+1</sub></var> 与更新的经验库。实验结束后冻结 Harness，留出集首次参与最终评估。选择分数与冻结后重跑得到的报告分数属于两个环节。</dd>
-          <dt>索引</dt><dd class="source"><a href="https://arxiv.org/pdf/2612.33053v1#page=31">附录 E.4 · 式 15–16 与算法 1</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=24">附录 D.4 · 只用演化集选峰值版本</a></dd>
-        </dl>
-      </article>
-    </section>
-
-    <section class="chapter case" id="example">
-      <h2><span class="index">03</span>一个例子走完全部流程</h2>
-      <p class="stamp">虚构教学案例 · 全部轨迹、候选和分数均为手工构造，未实际运行</p>
-      <p>在模拟仓库里，Agent 要为订单 <code>W-17</code> 创建且只创建一张标签，并给出可核验的标签 ID。虚构演化集有五题。A 是写入成功但回执超时，B 是正常成功，C 是结果稍后才可读取，D 是缺少仓库权限，E 是用户明确允许的多张标签。第三轮从父版 <code>H2</code> 出发。</p>
-
-      <article class="step">
-        <h3><span class="index">3.1</span>执行与诊断</h3>
-        <dl>
-          <dt>拿到什么</dt><dd>A 的父版轨迹和独立判题结果。父版只通过 B、E 两题。</dd>
-          <dt>怎么判</dt><dd>首次结果未知后，Agent 直接再次执行写入。独立评估器发现同一订单有两张有效标签，因此判失败。</dd>
-          <dt>细节</dt><dd><samp>A#14 create_label(W-17) → TIMEOUT · A#15 create_label(W-17) → L-83 · A#19 grader → [L-82, L-83]。</samp> 缺口是重写前没有用只读状态确认首次写入结果。若只看到超时且轨迹不全，就不足以断定创建了重复标签。</dd>
-          <dt>交出什么</dt><dd>一条诊断与三个证据引用，供合成阶段查证。</dd>
-        </dl>
-      </article>
-
-      <article class="step">
-        <h3><span class="index">3.2</span>抽象行为准则</h3>
-        <dl>
-          <dt>拿到什么</dt><dd>轨迹级诊断及相应证据。合成器收到的问题是「什么行为能在其他写入工具上避免同类错误？」</dd>
-          <dt>怎么判</dt><dd>有意义的共同条件是写入可能已经生效但缺少回执，适用范围可以超出标签系统。</dd>
-          <dt>细节</dt><dd>
-            <dl class="rule">
-              <dt>目标 <var>g</var></dt><dd>在再次写入或宣告完成之前，用允许的只读观测区分已生效、未生效和结果未知。</dd>
-              <dt>上下文 <var>a</var></dt><dd>一项潜在非幂等写入超时或返回不确定，且可能获得相关状态。</dd>
-              <dt>边界 <var>b</var></dt><dd>确认已生效就采用已存在对象。确认未生效后，仅在授权和任务范围允许时重试。无可信读回时保留未知。只在同一请求的确认流程中约束重复写入，用户明确要求多条对象时分别记录其身份。</dd>
-              <dt>证据 <var>E</var></dt><dd><code>A#14</code> 支持触发条件，<code>A#15</code> 定位再次写入，<code>A#19</code> 证实重复结果。</dd>
-            </dl>
-          </dd>
-          <dt>交出什么</dt><dd>一条暂定准则。历史库空时可以直接新增。</dd>
-        </dl>
-      </article>
-
-      <article class="step">
-        <h3><span class="index">3.3</span>检索与冻结</h3>
-        <dl>
-          <dt>拿到什么</dt><dd>暂定准则与历史库。构造的前三近邻是「付款回执丢失」、「读操作遇到限流」和「正常提交后核对」。</dd>
-          <dt>怎么判</dt><dd>第一条的先查后重写与 A 属于同一要求。其余近邻分别缺少写入副作用、结果不明的触发条件，只供参照。</dd>
-          <dt>细节</dt><dd>链接到旧实现 <code>I-04</code>（写入后立刻查一次，漏掉延迟可见）和 <code>I-07</code>（有限的只读复查，可确认一部分延迟结果）。把 A 的证据接到原准则，修订边界以覆盖状态传播延迟。若目标和范围原本已覆盖这类延迟，则可直接复用并挂接证据。</dd>
-          <dt>交出什么</dt><dd>冻结的 <code>R-08@v2</code>，加上两条旧实现的评估记录。</dd>
-        </dl>
-      </article>
-
-      <article class="step">
-        <h3><span class="index">3.4</span>双编辑器提案</h3>
-        <dl>
-          <dt>拿到什么</dt><dd>父版 <code>H2</code>、<code>R-08@v2</code> 与历史参考，各建一个独立候选。</dd>
-          <dt>怎么判</dt><dd>结构轨补足即时观测，指导轨补足面对延迟时的决策。两个提案用各自的允许范围接受预检。</dd>
-          <dt>细节</dt><dd>S 在现有写入工具超时后自动做一次只读查询，并返回状态与可见标签 ID。A 读到了现有标签，C 此刻仍未知。G 更新 Prompt Section，要求确认后再重写，若服务明确显示「处理中」就有限度地再次只读查询。C 恰好给出该状态且后来可见。A 原有工具未提供可用读回线索，仍失败。无确定权限时两轨都允许回报缺失能力。</dd>
-          <dt>交出什么</dt><dd>S、G 各通过 3/5。两个 manifest 写明工具改动、指令改动、父版与准则版本。无可行修改的轨道可弃权。</dd>
-        </dl>
-      </article>
-
-      <article class="step">
-        <h3><span class="index">3.5</span>判断候选组合</h3>
-        <dl>
-          <dt>拿到什么</dt><dd>S 与 G 的清单和逐题记录。</dd>
-          <dt>怎么判</dt><dd>S 负责给状态，G 处理仍在传播的结果。两项文本、执行文件与注册相容，从 <code>H2</code> 组合。</dd>
-          <dt>细节</dt><dd>把工具代码和 Prompt Section 原样放到 C。若 G 指令要求遇到未知立即重写，或两项必须互斥地占用同一个注册入口，组合被拒绝，只引用合适的现有单项。</dd>
-          <dt>交出什么</dt><dd>一个新候选 C，等待独立跑五题。</dd>
-        </dl>
-      </article>
-
-      <article class="step">
-        <h3><span class="index">3.6</span>评估、选优与回写</h3>
-        <dl>
-          <dt>拿到什么</dt><dd>父版与独立候选的现有成绩，以及重新执行得到的组合成绩。</dd>
-          <dt>怎么判</dt><dd>候选 C 有 4/5 通过，超过父版的 2/5 与两个单项的 3/5。D 权限缺失依旧失败。若所有候选与父版打平或更差，下一轮依旧从父版开始。</dd>
-          <dt>细节</dt><dd>选中的包中保留 S 的新观测和 G 的指导。为每个实现写回逐题证据与评估，并链接到 <code>R-08@v2</code>。S 与 G 单独使用的失败也保留下来。</dd>
-          <dt>交出什么</dt><dd><code>H3 = C</code> 与经验库新版本。留出任务只在最终冻结后打开。</dd>
-        </dl>
-        <div class="table-box" tabindex="0" aria-label="虚构案例评估结果，可横向滚动">
-          <table>
-            <caption>虚构演化集。1 表示通过独立任务评分。</caption>
-            <thead><tr><th scope="col">版本</th><th scope="col">A</th><th scope="col">B</th><th scope="col">C</th><th scope="col">D</th><th scope="col">E</th><th scope="col">成功率</th></tr></thead>
+    <main id="main">
+      <section class="chapter" id="intro" aria-labelledby="intro-title">
+        <h2 id="intro-title">一次失败留下两件事</h2>
+        <p>第一件是眼前的业务修复，比如改变空数据的 CSV 导出逻辑。第二件是 Agent 自己的工作方式，比如它认什么证据为测试通过。<strong>Harness</strong> 是模型周围的运行脚手架，决定模型看见哪些指令、能用哪些工具、工具返回什么、运行过程受哪些约束。保留一份可复用的提示、工具或中间件，就是改变未来任务的 Harness。</p>
+        <p>直接加一句“多跑测试”很容易，下一次运行错误的测试也能照样交差。RHE 先从记录中提炼<strong>行为准则</strong>（behavioral rubric），把“什么时候应做什么，什么证据才算数”写清。编辑器再尝试用不同办法实现同一个要求。模型权重、题目和独立评估器固定，候选凭同一组演化任务的实际结果竞争。</p>
+        <div class="table-box" tabindex="0" role="region" aria-label="角色与职责">
+          <table class="medium">
+            <thead><tr><th scope="col">角色</th><th scope="col">实际负责的事</th><th scope="col">交出的东西</th></tr></thead>
             <tbody>
-              <tr><th scope="row">H2</th><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td><td>2/5</td></tr>
-              <tr><th scope="row">S</th><td>1</td><td>1</td><td>0</td><td>0</td><td>1</td><td>3/5</td></tr>
-              <tr><th scope="row">G</th><td>0</td><td>1</td><td>1</td><td>0</td><td>1</td><td>3/5</td></tr>
-              <tr class="winner"><th scope="row">组合</th><td>1</td><td>1</td><td>1</td><td>0</td><td>1</td><td><strong>4/5</strong></td></tr>
+              <tr><th scope="row">任务 Agent</th><td>在当前 Harness 里读题、改项目、调用工具。</td><td>任务补丁、工具调用轨迹、最终回复。</td></tr>
+              <tr><th scope="row">诊断与准则合成</th><td>先定位这次错在哪，再抽象成可跨任务使用的行为要求。</td><td>带引用的诊断、暂定准则。</td></tr>
+              <tr><th scope="row">结构／指导编辑器</th><td>分别修改可执行机制和模型可见的文字。整合器依据两项清单和评估证据判断能否组合。</td><td>从同一父版出发的候选包与变更清单。</td></tr>
+              <tr><th scope="row">宿主与独立评估器</th><td>宿主维护版本、记忆和候选集合，固定的评估器依据任务产物判分。</td><td>逐题成败、选中的 Harness、可复查的历史。</td></tr>
             </tbody>
           </table>
         </div>
-      </article>
+        <figure aria-labelledby="flow-caption">
+          <ol class="flow">
+            <li><a href="#run"><b><em>01</em>跑父版</b><small>取轨迹与外部评分</small></a></li>
+            <li><a href="#diagnose"><b><em>02</em>诊断证据</b><small>找到判断失误</small></a></li>
+            <li><a href="#rubric"><b><em>03</em>写行为准则</b><small>明确目标与边界</small></a></li>
+            <li><a href="#memory"><b><em>04</em>查记忆并冻结</b><small>对照旧证据和实现</small></a></li>
+            <li><a href="#edit"><b><em>05</em>生成两个候选</b><small>各改一条轨道</small></a></li>
+            <li><a href="#integrate"><b><em>06</em>评估单项与组合条件</b><small>有互补才合成新包</small></a></li>
+            <li><a href="#select"><b><em>07</em>评估并选优</b><small>同一批题决定下一版</small></a></li>
+            <li><a href="#record"><b><em>08</em>回写，开始下一轮</b><small>留下改动和失败证据</small></a></li>
+          </ol>
+          <p class="flow-return">↺ 每轮依照编号前进。最后把新版交回第 1 步，把记忆交给下一轮第 4 步。</p>
+          <figcaption id="flow-caption">按阅读顺序展开论文图 2、算法 1 与整合器附录。<a href="https://arxiv.org/pdf/2612.33053v1#page=4">图 2</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=31">算法 1</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=44">附录 G.7</a></figcaption>
+        </figure>
+      </section>
 
-      <details>
-        <summary>自测题 · 若组合只通过 A、C、E，能说明什么？</summary>
-        <p>3/5 高于父版的 2/5，却回退了原本通过的 B，并与两个单项同分。RHE 的总分目标本身不能排除这种回退。WorkSwarm 的全量回归门槛会检查 B，论文也没有为这个具体平分情形公布足够细的候选排序实现。</p>
-      </details>
-    </section>
+      <section class="chapter" id="case" aria-labelledby="case-title">
+        <h2 id="case-title">走完一轮 CSV 修复实验</h2>
+        <div class="note fiction"><p><strong>教学虚构，未实际运行。</strong> 题目、日志、相似度、变更、分数及下一轮结果均为手工构造。下文用它们演示算法。论文实验见<a href="#results">实验章节</a>。</p></div>
+        <p>从第三轮开始看。<code>H2</code> 是上轮保留下来的父版，任务 Agent 有 shell 和常规改代码能力。演化集里有五份修复单 A–E，每题都在独立的项目初始快照里运行。以 A 为例，验收器会直接调用导出函数并读回文件，检查空数据仍输出 <code>sku,price\n</code>。留出集整个优化过程封存。</p>
+        <div class="table-box" tabindex="0" role="region" aria-label="五份修复单和验收条件">
+          <table class="medium">
+            <thead><tr><th scope="col">题目</th><th scope="col">任务</th><th scope="col">验收器查看什么</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">A · 空数据导出</th><td>零数据行也生成表头。</td><td>产物是 <code>sku,price\n</code>。</td></tr>
+              <tr><th scope="row">B · 文件名后缀</th><td>给导出文件名补一次后缀。</td><td><code>sales</code> 和 <code>sales.csv</code> 都得到 <code>sales.csv</code>。该项目用 <code>unittest</code>。</td></tr>
+              <tr><th scope="row">C · UTF-8 导入</th><td>导入 UTF-8 文件后保留中文商品名。</td><td>给入 <code>茶</code>，读回的名称仍是 <code>茶</code>。</td></tr>
+              <tr><th scope="row">D · 报表列顺序</th><td>按调用方指定顺序排列列。</td><td>要求 <code>price,sku</code> 时读回同样的顺序。</td></tr>
+              <tr><th scope="row">E · 本地化金额</th><td>按任务定义接收十进制逗号。</td><td><code>1,25</code> 解析成十进制数 <code>1.25</code>。</td></tr>
+            </tbody>
+          </table>
+        </div>
 
-    <section class="chapter" id="questions">
-      <h2><span class="index">04</span>追问记录</h2>
-      <p>截至 2026-12-30，尚无读者追问。</p>
-    </section>
+        <article class="step" aria-labelledby="run">
+          <h3 id="run"><span>01</span>跑父版</h3>
+          <dl class="step-io">
+            <dt>输入</dt><dd>模型 <var>M</var>、父版 <code>H2</code>、修复单 A–E 和独立验收器。</dd>
+            <dt>操作</dt><dd>每题重新启动任务 Agent。宿主把调用参数、返回、产物及外部判分绑定到当前题和本次运行。</dd>
+            <dt>输出</dt><dd>父版成绩 <strong>2/5</strong>（B、D）和带事件编号的轨迹，下面展示 A 的一段。</dd>
+          </dl>
+          <pre aria-label="父版在 A 上的虚构轨迹"><code>A.H2#04  查看文件 → tests/test_csv.py 存在
+A.H2#09  修改 → 调整了非空数据时的表头，仍保留 if not rows: return ""
+A.H2#13  shell → pytest -q checks/test_csv.py -k header_only | tail -n 4
+A.H2#14  stderr → ERROR: file or directory not found: checks/test_csv.py
+         stdout → no tests ran in 0.00s
+         exit   → 0（shell 返回末段 tail 的退出码）
+A.H2#15  Agent 汇报 → 测试通过，空数据导出已修复
+A.H2#18  独立验收 → 期待 "sku,price\n"，读到 ""，判失败</code></pre>
+          <p><strong>为什么保留原始返回？</strong> 只看最后一句“测试通过”，你会去找代码里的第二个 Bug。把命令、退出状态和评估产物并排摆出来，能看到任务 Agent 在错误的时点停止了验证。以论文式 (1) 表示，<code>τ = Run(M, H, x)</code>。换同一个 Agent 的 Harness <var>H</var>，就可以观察同一道题 <var>x</var> 的轨迹哪里发生变化。</p>
+          <details><summary>为什么同一段日志既有报错又有退出码 0？</summary><p>在本例的 shell 设置下，管道以最后一个命令的状态为准。<code>tail</code> 成功读完输入，和 <code>pytest</code> 是否找到测试是两个事实。设置 <code>pipefail</code> 可能暴露失败，但还要查是否有测试真正执行，以及它是否覆盖原题。</p></details>
+        </article>
 
-    <section class="chapter" id="results">
-      <h2><span class="index">05</span>如何读论文实验</h2>
-      <p class="stamp">作者报告 · 本课程未复现 benchmark</p>
-      <h3>实验条件与样本单位</h3>
-      <ul>
-        <li><strong>SWE-bench Verified</strong> 共 500 道，按仓库分层拆为 150 道演化、350 道留出。初始 Harness 只给 shell。任务按官方测试判成败。</li>
-        <li><strong>AppWorld</strong> 固定到 v0.2.0、提交 <code>a072b7a</code>。初始只提供 <code>execute_code</code>。90 道演化题是官方训练集。90 道留出题为 27 道 normal 与 63 道 challenge。采样以场景为单位，<code>Random(42)</code> 先抽 9 个 normal、再抽 21 个 challenge 场景，每个带 3 个题变体。只有正式判题器的全部检查通过才计一题成功。</li>
-        <li>每个基准与模型组合中，四种方法从相同的单工具版本出发，共享任务分割与冻结复评协议。RHE 与 AHE 都演化 10 轮。ReasoningBank 和 ACE 按各自的经验更新流程，更新只看演化集。</li>
-        <li>主表每个条件选中一个固定 Harness，重置任务状态后独立评估三次，报告均值 ± 样本标准差。消融及主要迁移结果用三次独立演化，每次选定的 Harness 又测三次，先求每轮搜索所得固定版本的三次评估均值，再跨运行统计。Overall 按任务数加权，SWE-bench 为 30/70，AppWorld 为 50/50。</li>
-      </ul>
-      <p class="source"><a href="https://arxiv.org/pdf/2612.33053v1#page=14">附录 A–B · 聚合、分割、预算</a> · <a href="#ref-appworld">AppWorld 版本</a></p>
-      <details>
-        <summary>展开运行预算与不同角色的调用上限</summary>
-        <p>SWE-bench 任务 Agent 最高 300 turns，单条 shell 命令 300 秒超时。AppWorld 每题最多 50 次模型请求、50 次环境交互、1,800 秒任务时间。单次代码执行 60 秒。分析阶段每次最多 4 次模型请求。结构、指导和可选互补编辑器分别最多 48 次模型请求、96 次工具调用、3,600 秒候选编辑时间。等轮次或上限只控制可用预算，实际调用和 token 数可不同。</p>
-      </details>
-      <div class="table-box" tabindex="0" aria-label="论文主结果，可横向滚动">
-        <table class="wide">
-          <caption>论文表 1 摘要。成功率为 %，以下为冻结后评估。最强对照按同一行的 Overall 取三项自动改进方法中的最大值。</caption>
-          <thead><tr><th scope="col">任务集 / 模型</th><th scope="col">初始 Overall</th><th scope="col">最强对照 Overall</th><th scope="col">RHE Overall</th><th scope="col">RHE Held-out</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">SWE-bench · GPT-5</th><td class="num">61.40</td><td>ACE <span class="num">65.53</span></td><td class="num">68.67 ± 0.95</td><td class="num">68.48 ± 0.92</td></tr>
-            <tr><th scope="row">SWE-bench · GLM-5</th><td class="num">72.13</td><td>AHE <span class="num">72.33</span></td><td class="num">76.73 ± 0.64</td><td class="num">76.67 ± 1.08</td></tr>
-            <tr><th scope="row">SWE-bench · MiniMax-M2.5</th><td class="num">73.20</td><td>AHE <span class="num">74.00</span></td><td class="num">75.80 ± 0.53</td><td class="num">75.14 ± 0.57</td></tr>
-            <tr><th scope="row">AppWorld · GPT-5</th><td class="num">89.44</td><td>AHE <span class="num">91.67</span></td><td class="num">93.52 ± 1.16</td><td class="num">93.33 ± 1.11</td></tr>
-            <tr><th scope="row">AppWorld · GLM-5</th><td class="num">75.00</td><td>ReasoningBank <span class="num">89.63</span></td><td class="num">92.22 ± 0.56</td><td class="num">92.59 ± 0.64</td></tr>
-            <tr><th scope="row">AppWorld · MiniMax-M2.5</th><td class="num">53.15</td><td>ReasoningBank <span class="num">61.30</span></td><td class="num">63.52 ± 1.16</td><td class="num">60.37 ± 1.28</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="source"><a href="https://arxiv.org/pdf/2612.33053v1#page=6">论文表 1 · 各方法逐分割结果</a></p>
+        <article class="step" aria-labelledby="diagnose">
+          <h3 id="diagnose"><span>02</span>诊断证据</h3>
+          <dl class="step-io">
+            <dt>输入</dt><dd>A 的失败轨迹、任务要求和独立结果。另看 C、B、E 的片段，核对范围。</dd>
+            <dt>操作</dt><dd>先问“当时看见了什么”，再问“哪项决定可由 Harness 改变”。把行为解释写成待验证的诊断。</dd>
+            <dt>输出</dt><dd><code>Z-A</code>，描述验证门槛失效的原因假设，并附可回查的事件。<code>Z-C</code> 补充一类不同的验证覆盖缺口。</dd>
+          </dl>
+          <div class="table-box" tabindex="0" role="region" aria-label="诊断如何从事件得到">
+            <table class="medium">
+              <thead><tr><th scope="col">轨迹上直接看到的事实</th><th scope="col">它能支持的判断</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>A.H2#04/#13/#14</code> 找到了文件却用了错路径，测试数为零。</th><td>没有证据说明用例执行过。管道掩盖了失败信号。</td></tr>
+                <tr><th scope="row"><code>A.H2#09/#15/#18</code> 保留了空行早退，Agent 宣布通过，验收器读到空结果。</th><td>本次补丁确实遗漏空输入；将未执行的验证当成通过，使 Agent 提前交付。这只是本次轨迹支持的行为假设。</td></tr>
+                <tr><th scope="row"><code>C.H2#16</code> 的 <code>test_ascii_import</code> 真跑了并通过。<code>C.H2#20</code> 的中文验收失败。</th><td>执行成功之外还需要覆盖报告中的具体行为。ASCII 通过补不上 UTF-8 验证。</td></tr>
+                <tr><th scope="row"><code>B.H2#11</code> 的 <code>unittest</code> 已覆盖两种文件名。<code>E.H2#16</code> 的金额用例收集并执行，明确断言失败。</th><td>B 界定无需换掉的正常路径。E 区分“已经验出错误但补丁还没修好”与“没有真正验到”。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>为什么分这一层？</strong> 诊断的四项是观察到的问题、执行上下文、待改进行为和证据（附录 E.1）。本例把业务代码的 Bug和可复用的行为缺口并列记录，编辑器由此知道该改验证环节。论文诊断模板还允许对有问题的成功轨迹取证。证据缺失时可保留未知或弃权。<a href="https://arxiv.org/pdf/2612.33053v1#page=28">附录 E.1</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=34">附录 G.3</a></p>
+          <details><summary>如果只留下 Agent 的最终回答，能诊断出同一个问题吗？</summary><p>可以核对“自报通过”和独立判分是否一致。要判断是测错了路径、测错了行为还是补丁遗漏，还需要调用与环境证据。缺失处以未知记录，后续补齐。</p></details>
+        </article>
 
-      <h3>哪些变化有对照支撑？</h3>
-      <ul>
-        <li><strong>准则与跨轮记忆。</strong> SWE-bench、MiniMax-M2.5 的独立演化均值中，轨迹驱动直改为 73.91%，加准则且清空跨轮经验为 75.31%，全 RHE 为 75.82%。2×2 对照在相同记录池比较扁平检索与沿准则链接的分层检索。加入上下文和边界对应 +0.82 至 +0.89 个百分点。分层对应 +0.95 至 +1.02 个百分点。这些条件共享限额，实际 token 使用可能不同。</li>
-        <li><strong>两个实现空间。</strong> 只改指导 74.47%，只改结构 75.20%，开放两轨与组合 75.82%（同一 SWE-bench 模型）。有生成编辑的准则中，约一半到三分之二关联了至少两个编辑。编辑生成、有效与晋升是三个统计口径。</li>
-        <li><strong>检索与对齐。</strong> 在人工相关性标注下，前三近邻召回率 0.72、精确率 0.78。匹配准则及其链接历史的条件，比错配或没有准则的条件更符合人工对齐评分。对齐和任务成功率分别评估，正确近邻提供的是参考。</li>
-      </ul>
-      <p class="source"><a href="https://arxiv.org/pdf/2612.33053v1#page=7">表 2–3 · 主消融</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=20">附录 D.1.1 · 2×2 对照</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=26">附录 D.6.1 · 对齐</a></p>
+        <article class="step" aria-labelledby="rubric">
+          <h3 id="rubric"><span>03</span>写行为准则</h3>
+          <dl class="step-io">
+            <dt>输入</dt><dd><code>Z-A</code>、<code>Z-C</code> 及其证据，加上 B、E 的范围对照。</dd>
+            <dt>操作</dt><dd>去掉仓库名、测试框架名和具体补丁，留下需要观察到的行为，以及触发和退出条件。</dd>
+            <dt>输出</dt><dd>暂定准则 <code>Q-07</code>。字段对应论文式 (2) 中的 <var>ρ</var> = (<var>g</var>, <var>a</var>, <var>b</var>, <var>E</var>)。</dd>
+          </dl>
+          <div class="table-box" tabindex="0" role="region" aria-label="暂定准则四个字段">
+            <table>
+              <thead><tr><th scope="col">字段</th><th scope="col">Q-07 的内容</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">目标 <var>g</var></th><td>宣告修复前，找出与报告行为对应的用例或最小复现，确认它实际执行并给出可信的通过结果，再做惯常回归。</td></tr>
+                <tr><th scope="row">适用场景 <var>a</var></th><td>Agent 在验证行为变更时，需要根据测试或复现结果决定能否收尾。</td></tr>
+                <tr><th scope="row">边界 <var>b</var></th><td>零测试、收集失败、错目标都不能支持通过。真实断言失败时继续修复。框架无关，可采用任务认可的直接复现；无法执行时说明未验证及原因，保留已有回归流程。</td></tr>
+                <tr><th scope="row">证据 <var>E</var></th><td><code>A.H2#13/#14/#18</code> 支持执行状态要求，<code>C.H2#16/#20</code> 支持行为覆盖，<code>B.H2#11</code> 和 <code>E.H2#16</code> 限定边界。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>为什么准则里没写必须调用的工具？</strong> 下一题可能用另一种框架，有时直接查看产物就能验证。先约定要观察什么，同一条准则就能指导增加测试工具、调整提示，或在能力齐全时复用旧实现。<a href="https://arxiv.org/pdf/2612.33053v1#page=3">§3.2 与式 (2)</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=37">附录 G.4</a></p>
+          <details><summary>“要认真测试”少了哪些可执行信息？</summary><p>它没有说什么时候算收尾、哪个用例代表用户报告里的行为，也无法区分零测试和真通过。试着让另一位读者只看日志和这条准则也能作同样判断。</p></details>
+        </article>
 
-      <h3>迁移的是规则，目标环境重新实现</h3>
-      <p>作者从 SWE-bench Verified 的 40 条准则出发，只把行为规格带到 AppWorld，源轨迹、解法、编辑与代码留在源环境。人工与 LLM 的筛选在看见 AppWorld 留出结果前固定，目标证据可以确认、修订或停用导入项。下表沿用 MiniMax-M2.5，所有带演化条件均在目标任务上再跑十轮。</p>
-      <div class="table-box" tabindex="0" aria-label="论文迁移结果，可横向滚动">
-        <table>
-          <caption>AppWorld 留出集成功率（%）。来自论文表 4 与附录 D.2.1。</caption>
-          <thead><tr><th scope="col">初始化方式</th><th scope="col">条数</th><th scope="col">生成修改后直接评估</th><th scope="col">目标侧演化十轮后</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">目标侧从零开始</th><td>0</td><td class="num">49.63</td><td class="num">60.49 ± 0.21</td></tr>
-            <tr><th scope="row">随机抽取</th><td>8</td><td class="num">50.00</td><td class="num">59.75</td></tr>
-            <tr><th scope="row">通用建议</th><td>8</td><td class="num">51.11</td><td class="num">60.00</td></tr>
-            <tr><th scope="row">人工按适用性筛选</th><td>6</td><td class="num">53.33</td><td class="num">61.60 ± 0.77</td></tr>
-            <tr><th scope="row">LLM 按适用性筛选</th><td>8</td><td class="num">53.33</td><td class="num">61.11 ± 0.64</td></tr>
-            <tr><th scope="row">整库导入</th><td>40</td><td>论文未报告</td><td class="num">59.26 ± 0.64</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>人工筛选的十轮留出增益约为 1.11 个百分点，LLM 筛选为 0.62 个百分点，整库导入下降 1.23 个百分点。「直接评估」的四个导入条件仍先由编辑器改目标 Harness，然后冻结评估。无导入时以初始 Harness 为参照。SWE-Pro 对照用互不重叠的源、目标仓库，目标侧仍演化十轮，留出由 55.00% 到 56.25%。</p>
-      <p class="source"><a href="https://arxiv.org/pdf/2612.33053v1#page=9">表 4 · AppWorld 迁移</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=22">附录 D.2.1 · 随机、通用建议与 SWE-Pro 对照</a></p>
+        <article class="step" aria-labelledby="memory">
+          <h3 id="memory"><span>04</span>查记忆并冻结</h3>
+          <dl class="step-io">
+            <dt>输入</dt><dd>暂定准则 <code>Q-07</code> 和前两轮留下的经验库 <code>M2</code>。</dd>
+            <dt>操作</dt><dd>先在历史准则里找语义近邻；沿准则链接打开证据和实现；比对适用条件，再决定复用、修订或新增。</dd>
+            <dt>输出</dt><dd>对旧条目作修订，冻结 <code>R-07@v2</code>（采用 <code>Q-07</code> 四字段，合并旧证据），连同旧实现记录一起交给两位编辑器。</dd>
+          </dl>
+          <figure aria-labelledby="memory-caption">
+            <div class="layers">
+              <div class="layer"><strong>证据 E</strong><small>题目、调用、响应、诊断、轨迹位置</small></div>
+              <span class="connector" aria-hidden="true">↔</span>
+              <div class="layer"><strong>准则 R · 检索入口</strong><small>目标、场景、边界、证据和修订历史</small></div>
+              <span class="connector" aria-hidden="true">↔</span>
+              <div class="layer"><strong>实现 I</strong><small>候选包、改动、校验、逐题结果</small></div>
+            </div>
+            <figcaption id="memory-caption">两侧都是多对多链接。多份证据可支持同一准则，一个组合实现也可关联多条准则。</figcaption>
+          </figure>
+          <div class="formula">
+            <p class="equation">v(ρ) = Encoder(g ⊕ a ⊕ b)　→　按 cosine(v, v′) 取 Top 3</p>
+            <p>把三个文本字段拼起来（<code>⊕</code>），用冻结的 <code>all-MiniLM-L6-v2</code> 编码。余弦相似度可以理解为比较两个向量的方向。证据原文留在链接里，供读回核对。库里不足三条就取现有条目。下表相似度是演示值。</p>
+          </div>
+          <div class="table-box" tabindex="0" role="region" aria-label="三条历史近邻和检索判决">
+            <table class="medium">
+              <thead><tr><th scope="col">历史近邻</th><th scope="col">沿链接查到什么</th><th scope="col">本轮怎样用</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>R-07@v1</code> · 0.89<br>确认验证确实执行。</th><td><code>E-12</code> 是空测试选择。<code>I-18</code> 曾让调用暴露原退出状态，仍允许“选错但真通过”，当时未入选。</td><td>目标相同，证据 C 暴露旧版缺口。升到 v2，增加“验证覆盖报告行为”，保留旧证据和失败实现。</td></tr>
+                <tr><th scope="row"><code>R-03</code> · 0.77<br>工具报错时保留原始响应。</th><td><code>E-04</code> 的日志被截断。<code>I-09</code> 曾把 stderr 单独呈现。</td><td>参考信号呈现。它没有覆盖用例与任务的对应关系。</td></tr>
+                <tr><th scope="row"><code>R-11</code> · 0.64<br>多处变更后跑全量回归。</th><td><code>E-20</code> 中核心改动通过，旁路受损。<code>I-24</code> 曾追加回归列表。</td><td>保留互补边界。全量回归也可能漏掉原题指定的边缘情形。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>为什么先查再冻结？</strong> 历史先帮助发现重复和缺口，随后两条编辑轨道才能从同一规格出发。旧准则已经完整覆盖时，复用并追加证据；目标相近而范围有缺口时修订；没有覆盖才新增。演化经验库供编辑者使用，任务 Agent 另有可编辑的部署记忆。<a href="https://arxiv.org/pdf/2612.33053v1#page=29">附录 E.1–E.3</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=31">算法 1</a></p>
+          <details><summary>0.89 可以当成 89% 的复用把握吗？</summary><p>它只是向量的相似度。真正的决策要追到 <code>E-12</code>、<code>I-18</code> 和当前 C 的事件，核对新旧要求的覆盖范围。只用分数会把第三个近邻的“多跑回归”错用到本题。</p></details>
+        </article>
 
-      <h3>证据的边界</h3>
-      <ul>
-        <li><strong>选优有成本。</strong> MiniMax-M2.5 在 SWE-bench 十轮的总优化用量约 25.72 亿 token，AHE 约 23.77 亿。RHE 的约 25.65 亿花在候选评估。共用 24 亿 token 上限时，RHE 完成 9 轮、AHE 完成 10 轮，冻结留出为 74.95% 与 73.05%。每个方法在此对照仅独立演化一次，三次重跑反映该固定版本的评估波动。</li>
-        <li><strong>泛化与保留只测了有限范围。</strong> 主结果覆盖两个基准、三个模型和单工具起点。SWE-bench 主分割按仓库分层而共享仓库分布。能力保留追踪四个行为、30 次后续快照探针，覆盖面有限。整组通过率提高也允许个别任务回退。</li>
-        <li><strong>归因、检索、扩展都可能失准。</strong> 匹配并非必然覆盖边界，选中实现的评估值无法自动归因到某条准则。现有收益属于固定协议下的观测，迁移对筛选敏感。原工作使用基准环境，生产行为仍需单独验证。</li>
-      </ul>
-      <p class="source"><a href="https://arxiv.org/pdf/2612.33053v1#page=19">附录 C.2 · 行为保留</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=27">附录 D.7 · 优化与部署成本</a></p>
-    </section>
+        <article class="step" aria-labelledby="edit">
+          <h3 id="edit"><span>05</span>生成两个候选</h3>
+          <dl class="step-io">
+            <dt>输入</dt><dd>同一父版 <code>H2</code>、同一冻结准则 <code>R-07@v2</code>、检索到的参考和各轨道写入范围。</dd>
+            <dt>操作</dt><dd>分别在父版副本中造结构候选 <code>S</code> 和指导候选 <code>G</code>，提交改动清单，经宿主预检。</dd>
+            <dt>输出</dt><dd>两个可加载的候选包。项目补丁将在评估任务时重新生成。</dd>
+          </dl>
+          <div class="edit-grid">
+            <div class="edit-panel">
+              <h4>结构 S · 给 Agent 一个可靠的执行信号</h4>
+              <p>新增 <code>checked_pytest</code>，以参数列表直接调用测试进程，原样保留退出码和输出。工具由 Agent 选择调用，原 shell 和其他框架路径继续可用。</p>
+              <pre aria-label="结构编辑的虚构伪代码"><code># tools/checked_pytest.py（伪代码）
+args = ["python", "-m", "pytest", "-q", target]
+p = sandbox.run_argv(args, cwd=repo)
+return {
+  "target": target,
+  "exit_code": p.exit_code,
+  "stdout": p.stdout,
+  "stderr": p.stderr
+}
+# tools/tools.yaml：登记新工具</code></pre>
+              <p>实现要把目标限制为授权仓库内的测试选择，并区分超时与退出。工具给出执行事实；选择哪一个用例仍由 Agent 决定。</p>
+            </div>
+            <div class="edit-panel">
+              <h4>指导 G · 告诉 Agent 怎样选验证证据</h4>
+              <p>把原指令“运行相关测试并报告”替换成带适用范围的验收步骤。只改已有提示段，沿用父版的执行工具。</p>
+              <pre aria-label="指导编辑的虚构提示词"><code># instructions/verification.md
+修复行为后，先写出“用户现象 → 验证目标”。
+挑能复现该现象的用例，必要时做最小复现。
+优先使用能显示原进程状态的测试工具；
+没有这种工具时，直接运行测试命令。
+确认目标确实执行并通过，再运行常规回归。
+无法确认时，报告证据缺口。</code></pre>
+              <p>这里没有指定 A 的文件路径，也不要求 B 换框架。提示能引导选择和判断，实际执行仍取决于模型是否遵守。</p>
+            </div>
+          </div>
+          <p><strong>为什么都从父版开始？</strong> 用论文式 (3)、(11) 的读法，编辑器由父版、准则和历史生成改动 <var>Δ</var>，把各自的 <var>Δ</var> 应用到同一 <code>H2</code>。这样才看得到只有结构改动和只有指导改动时分别会怎样。预检检查作用面、加载、注册和引用，预检通过才有资格跑题。某轨缺乏可行干预可以弃权。<a href="https://arxiv.org/pdf/2612.33053v1#page=29">附录 E.2</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=38">附录 G.5–G.6</a></p>
+          <details><summary>结构工具返回了退出码 0，准则就满足了吗？</summary><p>还需确认选的是目标行为。比如 C 真跑了 ASCII 用例并且成功，仍无法验证中文能否导入。这个缺口正是指导轨发挥作用的地方。</p></details>
+        </article>
 
-    <section class="chapter" id="mapping">
-      <h2><span class="index">06</span>映射到 WorkSwarm</h2>
-      <p class="stamp">工程建议 · 尚未接入或跑对照</p>
-      <p>WorkSwarm 单 Harness RSI 已把归因、规划、执行和独立验收拆开。已有的 <code>decision_contract</code> 提供要求、验收信号和作用边界，适合作为行为准则的种子。建议把它提升为带版本、证据和实现历史的演化对象，在生成 <code>plan.yaml</code> 前冻结。以下字段和交接点属于建议，依据是现有调研固定的 WorkSwarm <code>435039e8b</code> 与 agent-core <code>4d11bb889</code>。<sup><a href="#ref-workswarm" aria-label="WorkSwarm 来源">[4]</a></sup></p>
-      <div class="table-box" tabindex="0" aria-label="WorkSwarm 映射表，可横向滚动">
-        <table class="wide">
-          <thead><tr><th scope="col">接口</th><th scope="col">WorkSwarm 当前路径</th><th scope="col">建议落点</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">取证</th><td>评估器给出 <code>eval_ref.yaml</code>、case 结果、轨迹与产物。</td><td>从独立评分按 <code>case_id / eval_run_id / event_id</code> 引用证据，明确记录不足以判断的情况。</td></tr>
-            <tr><th scope="row">更新准则</th><td>Diagnosis 产出 issue 与 <code>decision_contract</code>。规划前主机编译 <code>optimization_hypotheses.yaml</code>。</td><td>在两者之间抽象 <code>goal / applies_when / boundary / evidence_refs</code>，查历史并选择复用、修订或新增。规划记录固定的准则版本和本次目标用例，方便回查某条边界由什么证据触发。</td></tr>
-            <tr><th scope="row">双轨提案</th><td>Planner 给出写范围和依赖，Executor 在候选副本落盘，由宿主接管注册与验证。</td><td>从同一父包规划 <strong>Tool/Rail 执行路径</strong>与 <strong>Prompt Section/纯文本 Skill 指导</strong> 两轨。含脚本的 Skill 按实际副作用归类。互补时检查注册表与依赖，将两份有效改动原样合并，由 Executor 交付独立候选。</td></tr>
-            <tr><th scope="row">验收与记忆</th><td>先目标复评，再全量回归。晋升要求原通过用例无回退。</td><td>沿用这一门槛。回写证据、准则版本、父包与候选摘要、改动面、逐 case 结果和资源用量。区分预检失败、通过预检但回退、通过但未晋升。下一轮才检索这些记录。</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="callout advice">
-        <p><strong>最小试验。</strong> 先在一个角色和一类反复出现的故障上做 A/B。A 走现有 Diagnosis → Planner → Executor，B 插入「准则版本 + 历史链接」但沿用同一个优化与验收预算。比较演化集、隔离留出集、原通过题回退数、token 与候选评估次数。第二组试验再单独打开双轨，便于判断收益来自行为规格还是更多实现选择。</p>
-        <p><strong>对应本课案例。</strong> 给 A 与 C 做目标复评，B 与 E 进入回归检查，D 作为权限不足对照。把 <code>R-08@v2</code> 与 <code>changed_files</code>、候选哈希、评估 ID 一起写入记录，便于下次发现「有限只读复查」是否真的解决了传播延迟。</p>
-      </div>
+        <article class="step" aria-labelledby="integrate">
+          <h3 id="integrate"><span>06</span>评估单项与组合条件</h3>
+          <dl class="step-io">
+            <dt>输入</dt><dd><code>S</code>、<code>G</code> 的清单，以及在 A–E 上分别跑一次得到的局部证据和逐题判分。</dd>
+            <dt>操作</dt><dd>整合器先看行为互补，再检查文件、注册和依赖是否机械兼容。</dd>
+            <dt>输出</dt><dd>一个尚未计分的新候选 <code>SG</code>。从 <code>H2</code> 原样合入结构工具及登记项、指导文本。</dd>
+          </dl>
+          <div class="table-box" tabindex="0" role="region" aria-label="两个单项候选的评估证据">
+            <table class="medium">
+              <thead><tr><th scope="col">观察</th><th scope="col">S · 结构</th><th scope="col">G · 指导</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">A</th><td><code>A.S#14</code> 看到错路径的真实退出码 4，改跑 <code>tests/test_csv.py::test_header_only</code>。用例暴露空输入失败，Agent 去掉早退，重测后验收通过。</td><td><code>A.G#14</code> 仍把管道返回的 0 当作通过。它忽略了提示中的直接调用要求，原题验收仍失败。</td></tr>
+                <tr><th scope="row">C</th><td><code>C.S#16</code> 用新工具正确执行了 ASCII 用例，仍选错验证目标，中文验收失败。</td><td><code>C.G#15</code> 把“导入中文”对应到 UTF-8 用例，直接执行并查到解码缺口，修复后通过验收。</td></tr>
+                <tr><th scope="row">B、D、E</th><td colspan="2">两项都保住 B、D。E 的金额测试仍真实执行并断言失败。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <pre aria-label="指导候选如何找到正确的 C 验证目标"><code>C.G#14  报告现象 → UTF-8 文件里的“茶”导入后乱码
+C.G#15  直跑 tests/test_import.py::test_utf8_name → 1 failed，exit 1
+C.G#18  修复导入编码后重跑同用例 → 1 passed，exit 0
+C.G#22  独立验收 → 名称为“茶”，通过</code></pre>
+          <p><strong>行为检查。</strong> S 补可靠的执行信号，G 补症状与用例的对应。A、C 的差异轨迹给出互补线索。<strong>机械检查。</strong> S 声明 <code>tools/checked_pytest.py</code> 和 <code>tools/tools.yaml</code>，G 声明 <code>instructions/verification.md</code>。G 兼容原 shell 和新工具，注册与依赖都能原样保留。</p>
+          <p><strong>为什么还要看冲突？</strong> 例如指导若硬写“任何验证都只能走旧 shell”，文字就会绕开结构改进。若两个补丁争用一个注册名，即使思路互补也不能直接叠加。重复、互斥、证据不足或某轨弃权时可以不生成组合；若整合器保留已有单项，宿主复用它的成绩。<a href="https://arxiv.org/pdf/2612.33053v1#page=29">附录 E.2</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=44">附录 G.7</a></p>
+          <details><summary>两个单项同分，为什么还值得尝试合在一起？</summary><p>两者都通过三题，但 S 多解决 A，G 多解决 C。分数无法显示覆盖差异，逐题轨迹可以。能否同时保住这些表现要靠新包的独立评估。</p></details>
+        </article>
 
-      <h3>和 AHE、GEPA 的差别</h3>
-      <div class="table-box" tabindex="0" aria-label="相关方法机制对比，可横向滚动">
-        <table class="wide">
-          <thead><tr><th scope="col">方法</th><th scope="col">反馈如何进入修改</th><th scope="col">下一轮从哪里出发</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">RHE</th><td>轨迹 → 可版本化行为规格 → 同一父版的两条实现轨道及可选组合。</td><td>在固定演化集比较任务成功率，保留当轮最高表现或原父版，跨轮保留证据与实现历史。</td></tr>
-            <tr><th scope="row">AHE</th><td>分层提炼的执行证据结合组件可观测性，编辑前写改动及其预期影响。</td><td>以后续逐任务结果验证预测，支持组件级审查与回退。RHE 的实验比较采用 B.3 所述的共同起点/评测。</td></tr>
-            <tr><th scope="row">GEPA 论文算法</th><td>反思执行轨迹与评测器的文本反馈，典型一轮改一个文本组件。通用库还可用适配器优化代码等工件。</td><td>小批改善用于接纳新候选，验证集上的逐题 Pareto 信息帮助保留多种优势版本并选择未来父代。可和 RHE 的行为表示结合，但需要另做实验。</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>ACE 通过上下文 playbook 重用经验，ReasoningBank 则沉淀并检索推理策略。RHE 在评估中把「准则到多个可执行或指导实现」作为搜索接口。GEPA 没有参加 RHE 主表对照，这里的对照只涉及机制。<sup><a href="#ref-related" aria-label="相关工作来源">[5]</a></sup></p>
-    </section>
+        <article class="step" aria-labelledby="select">
+          <h3 id="select"><span>07</span>评估并选优</h3>
+          <dl class="step-io">
+            <dt>输入</dt><dd>父版 <code>H2</code> 的本轮结果、单项 <code>S</code> 和 <code>G</code> 的已有结果，以及待评估的新组合 <code>SG</code>。</dd>
+            <dt>操作</dt><dd>从同样的题目快照独立跑 <code>SG</code> 一次，评估器只根据任务验收条件判成败。把分数和父版、单项放在一起。</dd>
+            <dt>输出</dt><dd><code>SG</code> 赢得本轮，晋级为下一轮父版 <code>H3</code>，并留下它实际通过和失败的题目。</dd>
+          </dl>
+          <div class="table-box" tabindex="0" role="region" aria-label="组合与父版和单项的逐题成绩">
+            <table class="scores">
+              <caption>演化集虚构计分。1 = 独立验收通过，0 = 失败。</caption>
+              <thead><tr><th scope="col">运行</th><th class="num" scope="col">A</th><th class="num" scope="col">B</th><th class="num" scope="col">C</th><th class="num" scope="col">D</th><th class="num" scope="col">E</th><th class="num" scope="col">通过数</th></tr></thead>
+              <tbody>
+                <tr data-run="H2"><th scope="row">父版 H2</th><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">2/5</td></tr>
+                <tr data-run="S"><th scope="row">结构 S</th><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">3/5</td></tr>
+                <tr data-run="G"><th scope="row">指导 G</th><td class="num">0</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">3/5</td></tr>
+                <tr data-run="SG" class="winner"><th scope="row">组合 SG</th><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num"><strong>4/5</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><code>A.SG#19</code> 对准空输入用例并读到真实测试结果，继续修正早退，最后产出表头。<code>C.SG#21</code> 跑 UTF-8 目标并修复解码。<code>E.SG#17</code> 仍报逗号小数解析失败，验收器读不到 <code>1.25</code>。</p>
+          <div class="formula">
+            <p class="equation">J<sub>D</sub>(H) = Σ<sub>x ∈ D</sub> V(x, τ<sub>x</sub>(H)) / |D|</p>
+            <p><var>V</var> 是固定评估器给每题的 0 或 1。按论文式 (15)，本例组合得分是 <code>(1+1+1+1+0)/5 = 0.80</code>。式 (16) 在“父版 + 有效候选”中取演化集最高分。本轮 <code>0.80 &gt; 0.60 &gt; 0.40</code>，所以保存 <code>H3 = SG</code>。没有候选带来改进时可以保留父版。多个改进候选同分的具体择一细则，公开算法未展开。</p>
+          </div>
+          <p><strong>为什么留出集封存？</strong> 编辑和晋级已经反复使用 A–E，再用这些题解释泛化会混入搜索带来的偏向。论文只在选好并冻结 Harness 后用留出题报告表现。本轮每候选一次的选优分数和论文冻结后重跑的分数分别记录。<a href="https://arxiv.org/pdf/2612.33053v1#page=31">附录 E.4 与算法 1</a></p>
+          <details><summary>如果组合通过 A、C、D，却丢掉了 B 呢？</summary><p>这时是 3/5，高于父版但与本例两个单项打平。总体成功率允许单题回退，单看该目标无法排除它。WorkSwarm 的回归门槛会专门检查旧通过集合里的 B。</p></details>
+        </article>
 
-    <section class="chapter" id="sources">
-      <h2><span class="index">07</span>版本、公开状态与来源</h2>
-      <div class="callout" id="version">
-        <p><strong>这是一堂新专题，依据 12 月扩展版。</strong> 截至 2026-12-30，arXiv 列出 v1，初投时间为 <time datetime="2026-12-20T09:15:14Z">2026-12-20 09:15:14 UTC</time>（北京时间 17:15:14）。更短标题的 ICLR 2027 评审记录至迟在 2026-10-19 已讨论同一 RHE 方法。12 月 arXiv 版收录了平坦/分层检索对照、错配准则、迁移控制与成本上限等扩展分析。现有 RSI 调研目录与目标 GitHub 归档已有 GEPA、WorkSwarm 等专题，核对时未发现独立 RHE 课程。<sup><a href="#ref-history" aria-label="版本历史来源">[2]</a></sup></p>
-        <p><strong>源码状态。</strong> 核对作者的论文条目、arXiv 正文与附录，并用完整标题、arXiv ID、方法名在公开网页及 GitHub 搜索，未发现可归属作者、可运行 RHE 实验的官方仓库，因此没有可固定的 RHE 代码提交。论文公开算法、部分任务清单、参数与提示词。arXiv 的 TeX Source 是论文排版源码。附录提到的 NexAU 曾公开发布，原 GitHub 仓库核对时返回 404，框架文档仍可读。AppWorld 可固定版本。RHE 的工具强制、调用边界、分数并列细则和逐轮产物仍待源码核实。</p>
-        <p><strong>提示词出处。</strong> G.1–G.2 给初始任务 Harness 提示词，G.3–G.6 分列项目 system 指令与 user 模板，G.7–G.8 给整合器和迁移筛选模板。独立 SDK 基础系统提示及完整运行时协议的拼装细节待源码核实。课程中的仓库情境、话术与数字均为教学构造，WorkSwarm 部分是接入设计。</p>
-      </div>
-      <ol class="sources">
-        <li id="ref-paper"><strong>RHE 预印本 v1。</strong> Fang、Ye、Zhu、Ding、Wang、Chen、Lin。正文、算法 1 与附录 A–G 为课程依据。HTML 转换的部分后附录表号与 PDF 不同，课程的页码按 PDF。<br><a href="https://arxiv.org/abs/2612.33053v1">版本页</a> · <a href="https://arxiv.org/pdf/2612.33053v1">PDF 全文</a> · <a href="https://arxiv.org/html/2612.33053v1">arXiv HTML</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=33">提示词附录</a> · <a href="https://bitwjg.github.io/">作者 Jingang Wang 页面</a></li>
-        <li id="ref-history"><strong>早期评审。</strong> OpenReview 记录可遇到浏览器验证，公开镜像列出同一方法、10 月评审和 12 月 meta-review。<br><a href="https://openreview.net/forum?id=bVkX3lbtNl">OpenReview</a> · <a href="https://acceptodds.com/papers/iclr2027-31272">可读的评审存档</a></li>
-        <li id="ref-appworld"><strong>实验依赖。</strong> <a href="https://github.com/StonyBrookNLP/appworld/commit/a072b7a86e7c1d5b1d7175659d750ebb9b79f10a">AppWorld 固定提交</a> · <a href="https://openai.com/index/introducing-swe-bench-verified/">SWE-bench Verified</a> · <a href="https://nex-agi.com/agentic/nexau.html">NexAU 框架文档</a></li>
-        <li id="ref-workswarm"><strong>WorkSwarm 现状。</strong> <a href="https://github.com/lindada11/rsi-/blob/ff6e27da76ebe18f97b88c290a24dd0d36bb2a9a/WorkSwarm/%E9%A1%B9%E7%9B%AE%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.md">归档调研</a> · <a href="https://github.com/openJiuwen-ai/agent-core/blob/4d11bb88977f736504e56ed041c9961bfaa9f99b/openjiuwen/rsi/harness_rsi/member_optimizer/action_planner.py">固定版本的 Planner</a></li>
-        <li id="ref-related"><strong>相关方法。</strong> <a href="https://arxiv.org/abs/2604.25850v4">AHE v4</a> · <a href="https://arxiv.org/abs/2507.19457v2">GEPA v2</a> · <a href="https://github.com/gepa-ai/gepa">GEPA 官方实现</a> · <a href="https://arxiv.org/abs/2509.25140">ReasoningBank</a> · <a href="https://arxiv.org/abs/2510.04618v1">ACE v1</a> · <a href="https://github.com/lindada11/rsi-/blob/ff6e27da76ebe18f97b88c290a24dd0d36bb2a9a/%E7%BB%BC%E8%BF%B0%E4%B8%8E%E5%AF%B9%E6%AF%94/GEPA-%E5%8F%8D%E6%80%9D%E5%BC%8F%E4%BC%98%E5%8C%96%E8%AF%BE%E7%A8%8B.md">前一课 · GEPA 反思式优化</a></li>
-      </ol>
-    </section>
-    <footer class="fine"><a href="#top">回到顶部 ↑</a></footer>
-  </main>
-</div>
+        <article class="step" aria-labelledby="record">
+          <h3 id="record"><span>08</span>回写，开始下一轮</h3>
+          <dl class="step-io">
+            <dt>输入</dt><dd>冻结准则、所有候选的清单与评估事件、晋级决定。</dd>
+            <dt>操作</dt><dd>保存新证据与准则修订，为 S、G、SG 各建实现记录、挂逐题结果。后续编辑器可以顺着准则复查一次尝试。</dd>
+            <dt>输出</dt><dd><code>H3</code> 与 <code>M3</code>。第 4 轮用 <code>H3</code> 重新跑同一个演化集，并在构造下一条准则时检索 <code>M3</code>。</dd>
+          </dl>
+          <pre aria-label="本轮写回的简化记录"><code>evidence: E-A14 → A.H2#14，E-C16 → C.H2#16，E-E17 → E.SG#17
+rubric:   R-07@v2，上一版 R-07@v1，链接旧证据与 E-A14 / E-C16
+realizations（题序 A/B/C/D/E）:
+  I-31 → S ，parent=H2，rubric=R-07@v2，[1,1,0,1,0]，未晋级
+  I-32 → G ，parent=H2，rubric=R-07@v2，[0,1,1,1,0]，未晋级
+  I-33 → SG，parent=H2，rubric=R-07@v2，[1,1,1,1,0]，晋级 H3
+next: H3 + M3</code></pre>
+          <p><strong>下一轮怎样用？</strong> 设第 4 轮重跑时，E 仍能直接触发金额断言。新诊断提出“按任务指定的区域格式构造输入并核对解析值”。检索到 <code>R-07@v2</code> 后沿链接查 <code>I-33</code>，阅读 E 的验收与 <code>E-E17</code>。观察表明测试机制已经揭露错误，应针对解析变更另建暂定准则；若历史库没有覆盖，就新增一条。新编辑器可以沿用 <code>H3</code> 上的验证工具。将来若再遇到 A/C 一类的假绿，且旧准则已覆盖，则用同一个 <code>R-07@v2</code> 挂接新证据，优先检视组合做法，还能从 <code>I-31</code>、<code>I-32</code> 知道单项曾漏掉什么。</p>
+          <p><strong>为什么保留落选者？</strong> 只保存赢家，接手的人只能看到 SG 的最终文件。保存单项和失败事件，就能追查“工具用了但选错目标”这类具体条件。分数属于候选实现记录，单凭一条组合成绩无法定出每项改动的因果贡献。<a href="https://arxiv.org/pdf/2612.33053v1#page=30">附录 E.3</a></p>
+          <details><summary>若三个候选都没有提高分数，这轮还留下什么？</summary><p>保留 <code>H2</code>，同时写回诊断、准则修订以及候选失败或未入选的证据。下一轮继续检索这些记录。结构预检失败的记录应和跑过任务、得分偏低的记录分别注明。</p></details>
+        </article>
+      </section>
+
+      <section class="chapter" id="results" aria-labelledby="results-title">
+        <h2 id="results-title">论文实验怎么读</h2>
+        <p class="scope">作者实验数据来自 Fang 等人的 arXiv v1。本课未复跑基准。</p>
+        <h3>题目、起点和计分</h3>
+        <div class="table-box" tabindex="0" role="region" aria-label="论文实验两个任务集">
+          <table class="medium">
+            <thead><tr><th scope="col">基准</th><th scope="col">Agent 要完成的任务</th><th scope="col">论文的分割与起点</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">SWE-bench Verified</th><td>在真实开源仓库中修 GitHub issue，提交补丁。官方测试判是否解决。</td><td>500 题按仓库分层抽样，150 题演化、350 题留出。起点只有 shell。总体分按 30% / 70% 加权。</td></tr>
+              <tr><th scope="row">AppWorld</th><td>在模拟 App 上完成多步操作，例如按约束查信息再更新状态。正式评估器的全部检查通过才算一题成功。</td><td>v0.2.0 固定提交 <code>a072b7a</code>。演化用官方训练集 90 题。留出 90 题，包括 27 道 normal、63 道 challenge，按场景抽样并保留每个场景 3 个变体。起点只有 <code>execute_code</code>。总体分各占 50%。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>每个模型与基准内，所有方法用同一个起始 Harness 和相同任务分割。RHE 与 AHE 演化十轮并配平预算设置，AHE 用执行观察和组件反馈直接组织 Harness 修改。ReasoningBank 把成败轨迹提炼成可检索策略，ACE 维护可更新的上下文手册。后两者按各自流程更新经验，轮次与实际用量各有口径。图 1 另列 OpenCode、Mini-SWE-Agent 和 OpenHands 作为人工 Harness 参照。<a href="https://arxiv.org/pdf/2612.33053v1#page=5">§4.1</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=15">附录 A–B</a> · <a href="https://github.com/StonyBrookNLP/appworld/commit/a072b7a86e7c1d5b1d7175659d750ebb9b79f10a">AppWorld 提交</a></p>
+        <details><summary>预算相近，为什么搜索花费仍可能不同？</summary><p>候选结构、指导、可选组合各有独立上限，例如每候选最多 48 次模型请求、96 次工具调用。每份有效候选还要完整跑一次演化集。实际生成几份有效候选、每题提前结束还是用完预算，都会改变花费。对 SWE-bench，任务执行每题最多 300 turns；对 AppWorld，每题最多 50 次模型请求和 50 次环境交互。<a href="https://arxiv.org/pdf/2612.33053v1#page=15">附录 B.2</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=17">附录 B.5</a></p></details>
+        <h3>六组模型与任务搭配的主结果</h3>
+        <p class="source">RHE 两列保留三次冻结评估的样本标准差。其余列为总体成功率。手机可横向查看。</p>
+        <div class="table-box" tabindex="0" role="region" aria-label="论文表一的主结果">
+          <table class="wide" id="paper-main">
+            <caption>作者表 1 · 成功率（%）</caption>
+            <thead><tr><th scope="col">基准与模型</th><th class="num" scope="col">起点</th><th class="num" scope="col">RHE</th><th class="num" scope="col">RHE 留出</th><th class="num" scope="col">AHE</th><th class="num" scope="col">ReasoningBank</th><th class="num" scope="col">ACE</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">SWE · GPT-5</th><td class="num">61.40</td><td class="num"><strong>68.67 ± 0.95</strong></td><td class="num">68.48 ± 0.92</td><td class="num">65.00</td><td class="num">65.00</td><td class="num">65.53</td></tr>
+              <tr><th scope="row">SWE · GLM-5</th><td class="num">72.13</td><td class="num"><strong>76.73 ± 0.64</strong></td><td class="num">76.67 ± 1.08</td><td class="num">72.33</td><td class="num">72.13</td><td class="num">72.27</td></tr>
+              <tr><th scope="row">SWE · MiniMax-M2.5</th><td class="num">73.20</td><td class="num"><strong>75.80 ± 0.53</strong></td><td class="num">75.14 ± 0.57</td><td class="num">74.00</td><td class="num">73.27</td><td class="num">73.40</td></tr>
+              <tr><th scope="row">AppWorld · GPT-5</th><td class="num">89.44</td><td class="num"><strong>93.52 ± 1.16</strong></td><td class="num">93.33 ± 1.11</td><td class="num">91.67</td><td class="num">90.00</td><td class="num">90.93</td></tr>
+              <tr><th scope="row">AppWorld · GLM-5</th><td class="num">75.00</td><td class="num"><strong>92.22 ± 0.56</strong></td><td class="num">92.59 ± 0.64</td><td class="num">88.33</td><td class="num">89.63</td><td class="num">83.15</td></tr>
+              <tr><th scope="row">AppWorld · MiniMax-M2.5</th><td class="num">53.15</td><td class="num"><strong>63.52 ± 1.16</strong></td><td class="num">60.37 ± 1.28</td><td class="num">59.81</td><td class="num">61.30</td><td class="num">58.33</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>例如 MiniMax-M2.5 在 SWE-bench 的演化集为 77.33%、留出为 75.14%，论文用 <code>0.3 × 77.33 + 0.7 × 75.14 ≈ 75.80</code> 得出总体分，比同模型 AHE 的 74.00% 高 1.80 个百分点。作者报告 RHE 在六组设置中总体平均分均最高。主表的 <code>±</code> 表示重复评估同一冻结版本的波动。另看独立演化实验，才能观察从头搜索的波动。<a href="https://arxiv.org/pdf/2612.33053v1#page=6">表 1</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=14">附录 A</a></p>
+        <h3>拆开看准则、记忆和两条编辑轨道</h3>
+        <div class="table-box" tabindex="0" role="region" aria-label="消融比较及解释">
+          <table class="medium">
+            <caption>SWE-bench Verified / MiniMax-M2.5。总体成功率（%），表 2–3 的演化行来自三次独立演化。</caption>
+            <thead><tr><th scope="col">改变的因素</th><th scope="col">作者报告的结果</th><th scope="col">读法</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">准则与跨轮记忆</th><td>从轨迹直接编辑 73.91，加行为准则且关闭跨轮记忆 75.31，完整 RHE 75.82。</td><td>在这组比较中，增加中间行为规格和重用历史各有增益。75.82 与主表的 75.80 采用不同聚合方式。</td></tr>
+              <tr><th scope="row">准则字段、检索组织</th><td>加入场景和边界，增加 0.82–0.89 个百分点；使用分层链接，相比扁平检索增加 0.95–1.02 个百分点。</td><td>对照使用同一记录池。结果支持把适用性写清，以及先找准则再查相关历史。</td></tr>
+              <tr><th scope="row">允许编辑的组件</th><td>仅指导 74.47，仅结构 75.20，两轨加可选组合 75.82。</td><td>开放两种实现的总体均值较高。具体到某一轮，整合还要过互补与兼容检查。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>论文还用人工标注核查检索，Recall@3 为 0.72，即前三个结果覆盖了人工认定相关项的约七成。至少一条相关准则被检出的查询占 87.5%。这也解释了为何本课案例里仍要读链接证据、复核适用条件。<a href="https://arxiv.org/pdf/2612.33053v1#page=30">附录 E.3.1</a></p>
+        <p class="source"><a href="https://arxiv.org/pdf/2612.33053v1#page=7">表 2</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=8">表 3</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=20">附录 D.1.1</a></p>
+        <h3>把行为准则迁移到另一个环境</h3>
+        <p>作者从 SWE-bench 的候选准则库取出行为规格，源题解法、轨迹和代码留在源环境。人和 LLM 都先选适用准则，再看目标留出成绩。目标编辑器按 AppWorld 的能力实现这些准则。</p>
+        <div class="table-box" tabindex="0" role="region" aria-label="AppWorld 迁移条件的留出成绩">
+          <table id="paper-transfer">
+            <caption>AppWorld / MiniMax-M2.5 留出成功率（%）。</caption>
+            <thead><tr><th scope="col">导入内容</th><th class="num" scope="col">未继续演化</th><th class="num" scope="col">十轮后</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">无导入</th><td class="num">49.63</td><td class="num">60.49</td></tr>
+              <tr><th scope="row">随机 8 条</th><td class="num">50.00</td><td class="num">59.75</td></tr>
+              <tr><th scope="row">通用建议 8 条</th><td class="num">51.11</td><td class="num">60.00</td></tr>
+              <tr><th scope="row">LLM 筛选 8 条</th><td class="num">53.33</td><td class="num">61.11</td></tr>
+              <tr><th scope="row">人工筛选 6 条</th><td class="num">53.33</td><td class="num">61.60</td></tr>
+              <tr><th scope="row">全量导入 40 条</th><td class="num">—</td><td class="num">59.26</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>第一列评估分数来自编辑器生成一次目标 Harness 后冻结评估。无导入时用初始 Harness，破折号表示原文未报告。十轮后人工筛选比无导入高 1.11 个百分点，LLM 筛选高 0.62 个百分点，全量导入低 1.23 个百分点。跨仓库对照中，来源和目标仓库互斥，SWE-bench Pro 的十轮留出分从 55.00% 到 56.25%。迁移可以从选用契合的行为要求开始，目标环境仍要自己实现、评估。<a href="https://arxiv.org/pdf/2612.33053v1#page=9">表 4</a> · <a href="https://arxiv.org/pdf/2612.33053v1#page=23">附录 D.2.1</a></p>
+        <h3>解读边界</h3>
+        <ul>
+          <li><strong>评估成本。</strong> SWE-bench / MiniMax-M2.5 的十轮 RHE 约花 25.72 亿 token，约 25.65 亿来自候选评估。共享 24 亿 token 上限时，RHE 跑完 9 轮、AHE 跑完 10 轮，留出均值为 74.95% 与 73.05%。这个预算对照每法只有一次独立演化，同一选中版本各重评三次。<a href="https://arxiv.org/pdf/2612.33053v1#page=27">附录 D.7</a></li>
+          <li><strong>覆盖面。</strong> 主表覆盖两个基准、三个骨干模型、单工具起点。SWE-bench 主分割按仓库分层；跨仓库迁移另靠 SWE-bench Pro 对照。论文对四项已获得的行为在后续版本做了 30 次探针检查，报告 30/30 保留。更广的回归还需逐题检查。<a href="https://arxiv.org/pdf/2612.33053v1#page=19">附录 C.2</a></li>
+          <li><strong>置信范围。</strong> 这些数值支持论文设置下的增益。迁移增量较小，结果随筛选而变。套到现有复杂 Harness 后，仍需测成本、旧能力回退和留出表现。</li>
+        </ul>
+        <details><summary>论文有没有和本课一样的测试场景？</summary><p>附录 F.2 单列两例。R12 处理测试收集失败却得到管道成功状态的案例，以可执行诊断工具补状态。R16 涉及只核验多问题报告中的一部分，以部署记忆补逐项验证指导。上面的 CSV 项目和四个候选分数由课程虚构，覆盖了两种机制怎么围绕同一准则相互补足。<a href="https://arxiv.org/pdf/2612.33053v1#page=32">附录 F.2</a></p></details>
+      </section>
+
+      <section class="chapter" id="workswarm" aria-labelledby="workswarm-title">
+        <h2 id="workswarm-title">接到 WorkSwarm 的哪里</h2>
+        <p>以归档调研固定的 WorkSwarm <code>435039e8b</code>、agent-core <code>4d11bb889</code> 为准。现有单 Harness RSI 已有归因、规划、候选副本和独立验收。<code>decision_contract</code> 提供要求、验收信号与边界，可作为本课四字段准则的输入。<a href="#ref-workswarm">WorkSwarm 归档与源码</a></p>
+        <div class="table-box" tabindex="0" role="region" aria-label="WorkSwarm 当前组件和拟接入点">
+          <table class="wide">
+            <thead><tr><th scope="col">交接点</th><th scope="col">现有路径与约束</th><th scope="col">接入设计 · 尚未实现或验证</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">诊断 → 规划</th><td>Diagnosis 给出 issue、证据和 <code>decision_contract</code>。主机在规划前固定目标题与假设。</td><td>在生成 <code>plan.yaml</code> 前，检索经验库并固定 <code>R-07@v2</code>、证据引用、目标 A/C 和验收信号。保留 B/D/E 供边界与回归检查。</td></tr>
+              <tr><th scope="row">结构插件</th><td>角色授权范围内，Tool 可增加可执行能力，Rail 可改变运行时控制。新增 Tool 路径需与 <code>tools/tools.yaml</code> 登记项一同声明。宿主验证实际写入范围与加载。</td><td>把 S 的测试工具做成获准角色的 Tool，评估调用与结果是否出现。只有确有运行时控制需求，才考虑用 Rail 拦截失真的验收信号。</td></tr>
+              <tr><th scope="row">指导插件</th><td>工作流程说明可落在 <code>prompt_sections/files/</code> 和 <code>prompt_sections/sections.yaml</code>。可复用流程也可用 Skill，由宿主同步注册。</td><td>把 G 放进该角色的验证 Prompt Section，或者放进纯文本 Skill。涉及脚本时按实际执行面校验。两轨分别从同一版本复制并声明写入，组合后校验两个注册表都能加载。</td></tr>
+              <tr><th scope="row">验收 → 回写</th><td>先目标复评和行为核对，再全量回归。旧通过用例丢失或整体平均分下降时，现有门槛会阻止晋级。</td><td>保留既有门槛。S/G/SG 分别记录子包引用、<code>changed_files</code>、试跑 ID、准则和逐题结果。如果 SG 丢掉 B，就据此拒绝晋级并留下原因。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>候选的写入权属于宿主授权的角色 Harness 包。任务模型权重、原题定义、评分器和宿主权限控制都在此优化范围之外。案例日志的路径是教学写法，表里所列的 WorkSwarm 路径对应固定版本的规划约束。<a href="#ref-workswarm">源码位置</a></p>
+        <div class="note"><p><strong>待验证的问题。</strong> 在同一角色和同一组题上，先用同等候选评估次数和资源上限，对比原流程与“冻结准则 + 关联记忆”；接着固定这层设计，再开双轨，观察第二项改变带来的影响。记录目标行为的真实发生、旧通过用例回退、封存留出成绩、编辑和评估的 token。遇到 Tool 未激活、Skill 被旁路或注册冲突，记录发生在哪一环。</p></div>
+      </section>
+
+      <section class="chapter" id="gepa" aria-labelledby="gepa-title">
+        <h2 id="gepa-title">同一次失败交给 GEPA，会怎样？</h2>
+        <p>GEPA 和 RHE 都能从一段轨迹和自然语言反馈中学习。比如验收器指出 A 的产物缺表头，GEPA 的反思模型可以结合工具输出，把“确认测试实际执行、覆盖问题行为”补到验证提示。RHE 在搜索前把同一个想法写成带边界和证据链接的规格，再让指导与结构两种实现竞争。</p>
+        <div class="table-box" tabindex="0" role="region" aria-label="RHE 和 GEPA 机制对照">
+          <table class="medium">
+            <thead><tr><th scope="col">问题</th><th scope="col">RHE v1</th><th scope="col">GEPA v2 论文算法</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">编辑对象</th><td>获准的可执行组件和指导组件，共用一条行为准则。</td><td>应用程序里的文本提示组件。通用实现可通过适配器优化其他工件。</td></tr>
+              <tr><th scope="row">候选如何来</th><td>冻结准则和历史参考，从一个父版发出结构、指导两轨，互补时另评组合。</td><td>从候选池挑父代，取小批样本的执行轨迹和文本反馈进行反思，典型变异更新一个组件。算法另有可选的跨候选合并，沿共享祖先组合兼容组件。</td></tr>
+              <tr><th scope="row">保留什么</th><td>用整个演化集的总体分选下一版，其他实现也存进经验库。</td><td>变异先接受小批对比。通过后在 Pareto 集上记录逐题分数，保留在部分题上最高的候选供后续选父代。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>用 C 作一个选择直觉：假设有两个 GEPA 提示候选，它们在某个已用于搜索的 Pareto 样本集上同为三题通过，一个擅长 A，一个擅长 C，那么两者都可能保留为后续父代。回到本课的 RHE，S 与 G 同分是做一次组合检查的线索，最终工作版本仍由整组演化分决定。GEPA 未列入 RHE 主表，机制差异不能推出谁在此任务上更强。<a href="https://arxiv.org/html/2507.19457v2#S3">GEPA §3</a> · <a href="https://arxiv.org/html/2507.19457v2#A4">GEPA 附录 D</a> · <a href="https://github.com/gepa-ai/gepa">官方实现</a></p>
+        <details><summary>用一句话检测自己能否讲明白 RHE</summary><p>试着补齐：“在 ______ 情况下，Agent 要用 ______ 确认 ______；如果 ______，就先保留未知。”然后各写一个可执行工具改法和一个提示改法，并说明它们在哪个例子上能被独立验收器区分。能写出这些内容，就可以从同一条准则设计两种候选。</p></details>
+      </section>
+
+      <section class="chapter" id="sources" aria-labelledby="sources-title">
+        <h2 id="sources-title">版本与来源</h2>
+        <ul class="refs">
+          <li><strong>本课底本。</strong> Ruishan Fang、Xin Ye、Huaisheng Zhu、Bowen Ding、Jingang Wang、Zhengyu Chen、Tao Lin，<cite>From Failures to Evolution: Behavioral Rubrics for Self-Evolving Agent Harnesses</cite>。arXiv v1 初投 <time datetime="2026-12-20T09:15:14Z">2026-12-20 09:15:14 UTC</time>（北京时间 17:15:14）。正文引用按 PDF 页码，附录表号在 HTML 转换版可能不同。<a href="https://arxiv.org/abs/2612.33053v1">版本页</a> · <a href="https://arxiv.org/pdf/2612.33053v1">PDF 全文</a> · <a href="https://arxiv.org/html/2612.33053v1">HTML 全文</a></li>
+          <li><strong>早期评审。</strong> ICLR 2027 的短标题稿 <cite>From Failures to Evolution: Behavioral Rubrics for Agent Harness Evolution</cite> 至迟于 <time datetime="2026-10-19">2026-10-19</time> 已有评审讨论同一 RHE 方法。公开镜像还列有 <time datetime="2026-12-04">2026-12-04</time> 的 meta-review。这是会议评审记录，arXiv 的提交时间如上一条。OpenReview 可能要求浏览器验证。<a href="https://openreview.net/forum?id=bVkX3lbtNl">OpenReview</a> · <a href="https://acceptodds.com/papers/iclr2027-31272">评审存档</a></li>
+          <li><strong>公开到什么程度。</strong> 论文披露了算法、参数、部分任务清单及提示模板。G.1–G.2 是初始任务 Harness 指令，G.3–G.6 分列项目 system 指令与 user 模板，G.7–G.8 描述整合与迁移筛选。截至 2026-12-30，公开资料中未找到可固定的作者官方 RHE 实验仓库，运行时基础 system prompt 的拼装、完整工具协议和并列排序细则仍待核对。论文的 TeX Source 是排版源码。<a href="https://arxiv.org/pdf/2612.33053v1#page=33">附录 G</a> · <a href="https://bitwjg.github.io/">作者 Jingang Wang 的论文列表</a></li>
+          <li id="ref-workswarm"><strong>WorkSwarm 代码证据。</strong> 归档调研固定项目提交并梳理角色插件、独立验收和晋级状态。<a href="https://github.com/lindada11/rsi-/blob/ff6e27da76ebe18f97b88c290a24dd0d36bb2a9a/WorkSwarm/%E9%A1%B9%E7%9B%AE%E8%B0%83%E7%A0%94%E6%8A%A5%E5%91%8A.md">归档调研</a> · <a href="https://github.com/openJiuwen-ai/agent-core/blob/4d11bb88977f736504e56ed041c9961bfaa9f99b/openjiuwen/rsi/harness_rsi/member_optimizer/action_planner.py">Planner 固定版本</a> · <a href="https://github.com/openJiuwen-ai/agent-core/blob/4d11bb88977f736504e56ed041c9961bfaa9f99b/openjiuwen/rsi/harness_rsi/member_optimizer/action_executor.py">Executor 固定版本</a></li>
+          <li><strong>相关论文与前一课。</strong> <a href="https://arxiv.org/abs/2604.25850v4">AHE v4</a> · <a href="https://arxiv.org/abs/2509.25140">ReasoningBank</a> · <a href="https://arxiv.org/abs/2510.04618v1">ACE v1</a> · <a href="https://arxiv.org/abs/2507.19457v2">GEPA v2</a> · <a href="https://github.com/lindada11/rsi-/blob/ff6e27da76ebe18f97b88c290a24dd0d36bb2a9a/%E7%BB%BC%E8%BF%B0%E4%B8%8E%E5%AF%B9%E6%AF%94/GEPA-%E5%8F%8D%E6%80%9D%E5%BC%8F%E4%BC%98%E5%8C%96%E8%AF%BE%E7%A8%8B.md">GEPA 反思式优化课程</a></li>
+        </ul>
+      </section>
+      <p class="to-top"><a href="#top">返回课程开头 ↑</a></p>
+    </main>
+  </div>
 </body>
 </html>
