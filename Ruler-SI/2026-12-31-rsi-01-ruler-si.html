@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ruler-SI：候选 Harness 到底要测多少题？</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  --lesson-radius: var(--radius, 18px);
+  --lesson-accent: var(--chart-1, #235ac5);
+  --lesson-blue: var(--chart-2, #007c78);
+  --lesson-gold: var(--chart-3, #976100);
+  --lesson-red: var(--chart-4, #ae365a);
+  --lesson-violet: var(--chart-5, #6746a9);
+  color: var(--foreground, #171717);
+  background: var(--background, #f2f3f6);
+  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+  font-size: 16px;
+  line-height: 1.68;
+}
+main { display: grid; gap: 14px; padding: clamp(8px, 2vw, 24px); }
+.card { padding: clamp(16px, 3.2vw, 38px); border: 1px solid var(--border, #d6dbe5); border-radius: var(--radius, 18px); background: var(--card, #fff); min-width: 0; }
+.hero { border-block-start: 5px solid var(--lesson-accent); }
+h1, h2, h3 { margin: 0; line-height: 1.28; text-wrap: balance; }
+h1 { font-size: clamp(31px, 5.2vw, 65px); letter-spacing: -.045em; max-inline-size: 20em; }
+h2 { font-size: clamp(24px, 3.4vw, 38px); letter-spacing: -.025em; }
+h3 { font-size: clamp(17px, 2vw, 22px); margin-block-start: 20px; }
+p { margin-block: 8px 12px; }
+ul, ol { margin-block: 9px 14px; padding-inline-start: 1.5em; }
+li + li { margin-block-start: 5px; }
+a { color: var(--lesson-accent); text-decoration-thickness: 1px; text-underline-offset: .15em; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--lesson-accent); outline-offset: 3px; }
+p, li, td, th, code { overflow-wrap: anywhere; }
+.meta, .foot, figcaption { color: var(--muted-foreground,#565c67); font-size: .9rem; }
+.meta { margin: 0 0 12px; letter-spacing: .05em; }
+.lead { font-size: clamp(17px, 2.1vw, 23px); margin-block: 12px 14px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-block-start: 16px; }
+figure { margin: 12px 0 16px; }
+figcaption { margin-top: 6px; }
+figure > svg:only-of-type { max-inline-size: 620px; }
+svg { width: 100%; height: auto; display: block; }
+svg text { fill: var(--foreground,#171717); font-family: system-ui, -apple-system, "PingFang SC", sans-serif; font-size: 18px; }
+svg .secondary { fill: var(--muted-foreground,#737373); font-size: 14px; }
+svg .number { font-size: 26px; font-weight: 750; }
+svg .node { fill: var(--muted,#f2f4f9); stroke: var(--border,#d6dbe5); }
+svg .guide { fill: none; stroke: var(--border,#cfd5e2); stroke-width: 1.5; }
+svg .arrow { fill: none; stroke: var(--muted-foreground,#737373); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+svg .accent { fill: var(--lesson-accent); }
+svg .teal { fill: var(--lesson-blue); }
+svg .gold { fill: var(--lesson-gold); }
+svg .red { fill: var(--lesson-red); }
+svg .violet { fill: var(--lesson-violet); }
+.duo, .trio { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(min(100%, 270px),1fr)); }
+.duo { grid-template-columns: repeat(auto-fit,minmax(min(100%, 290px),1fr)); }
+.nowrap { white-space: nowrap; }
+@media (min-width: 735px) { .trio { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+.callout, pre, details { padding: 16px; border-radius: var(--radius, 18px); background: var(--muted,#f2f4f9); min-width: 0; }
+.callout { border-inline-start: 3px solid var(--lesson-accent); margin-block: 12px; }
+.callout p:first-child, .callout h3:first-child { margin-top: 0; }
+.callout p:last-child { margin-bottom: 0; }
+.formula { white-space: normal; font-variant-numeric: tabular-nums; font-weight: 630; }
+table { border-collapse: collapse; width: 100%; margin-block: 12px; text-align: left; font-size: .95rem; }
+caption { text-align: left; color: var(--muted-foreground,#565c67); padding-block-end: 6px; }
+th, td { border-bottom: 1px solid var(--border,#d6dbe5); padding: 9px 9px 9px 0; vertical-align: top; }
+thead th { color: var(--muted-foreground,#565c67); }
+@media (min-width: 571px) { tbody th[scope="row"] { min-inline-size: 7em; } }
+pre { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .87rem; tab-size: 4; }
+code { font-family: ui-monospace, monospace; }
+summary { cursor: pointer; font-weight: 700; }
+details + details { margin-block-start: 9px; }
+.small { font-size: .89rem; }
+@media (max-width: 570px) {
+  .responsive, .responsive tbody, .responsive tr, .responsive td, .responsive tbody th { display: block; }
+  .responsive thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .responsive tr { border-bottom: 1px solid var(--border,#d6dbe5); padding-block: 8px; }
+  .responsive td, .responsive tbody th { border: 0; padding: 3px 0; }
+  .responsive td[data-label]::before { content: attr(data-label) " "; font-weight: 680; }
+}
+</style>
+</head>
+<body>
+<main>
+<header class="card hero">
+  <p class="meta">RSI 前沿调研 · 第 1 课 / 本专题 1 课 · <time class="nowrap" datetime="2026-12-31">2026-12-31</time></p>
+  <h1>Ruler-SI：<wbr><span class="nowrap">候选 Harness</span> <wbr>到底要测多少题？</h1>
+  <p class="lead">用相同任务比较新旧版本。证据已经足够就停，把省下的评测用在更难判断的改动上。</p>
+  <p>一个优化器可以提几十个版本。如果每版都跑全量，会把评测资源花在早已看清的差距上。Ruler-SI 关注每轮的验证成本。论文在两个底座上各报告平均 <strong>35% 的候选评测 token 节省</strong>，留出集提分与原验证方法相近。首个公开代码提交是 2026-12-24 UTC，论文 v1 于 2026-12-27 UTC 初投。<a href="#s1">[1]</a> <a href="#s2">[2]</a></p>
+  <ul>
+    <li>看懂一次配对评测中，什么时候判退、什么时候可以提前录取、什么时候续测。</li>
+    <li>跟着一个虚构的表格 Agent 走完两次晋升，算清账本和最终选版。</li>
+    <li>区分三组实验的证据，并判断验证器可以接到现有系统的哪一段。</li>
+  </ul>
+  <nav aria-label="课程目录"><a href="#selection">选题</a><a href="#loop">机制</a><a href="#walk">案例</a><a href="#evidence">实验</a><a href="#transfer">迁移</a><a href="#quiz">自测</a><a href="#sources">来源</a></nav>
+</header>
+
+<section class="card" id="selection">
+  <h2>1. 为什么选 Ruler-SI</h2>
+  <p class="lead">在本轮查到的近期工作里，Ruler-SI 有明确的机制差异、可定位的公开实现，以及跨优化器对照。</p>
+  <figure class="trio" aria-label="近期候选时间线">
+    <svg viewBox="0 0 320 111" role="img" aria-label="12月20日，RHE 已有课程">
+      <rect class="node" x="1" y="1" width="318" height="109" rx="13"/>
+      <rect class="violet" x="17" y="18" width="5" height="74" rx="2"/>
+      <text class="secondary" x="33" y="31">12-20 · arXiv 初投</text>
+      <text class="number" x="33" y="62">RHE</text>
+      <text x="33" y="88">已有专题课</text>
+    </svg>
+    <svg viewBox="0 0 320 111" role="img" aria-label="12月25日，Spatial-RSI 属于空间推理">
+      <rect class="node" x="1" y="1" width="318" height="109" rx="13"/>
+      <rect class="teal" x="17" y="18" width="5" height="74" rx="2"/>
+      <text class="secondary" x="33" y="31">12-25 · arXiv 初投</text>
+      <text class="number" x="33" y="62">Spatial-RSI</text>
+      <text x="33" y="88">几何反馈有价值</text>
+    </svg>
+    <svg viewBox="0 0 320 111" role="img" aria-label="12月27日，Ruler-SI 入选本课">
+      <rect class="node" x="1" y="1" width="318" height="109" rx="13"/>
+      <rect class="accent" x="17" y="18" width="5" height="74" rx="2"/>
+      <text class="secondary" x="33" y="31">12-27 · arXiv 初投</text>
+      <text class="number" x="33" y="62">Ruler-SI</text>
+      <text x="33" y="88">候选验证，入选</text>
+    </svg>
+  </figure>
+  <p>截至 2026-12-31（上海时间），用 arXiv 关键词和具体标识核对论文，用官方仓库历史核对代码，再检索本地 RSI 调研与学习目录以及 <code>lindada11/rsi-</code> 的路径、README 和文本（基线 <code>47136d0</code>）。两个库都未命中 Ruler-SI 独立记录，远端已经有 RHE 课程。这是本轮可检索样本中的选择。</p>
+  <table class="responsive">
+    <thead><tr><th scope="col">候选</th><th scope="col">日期与源码状态</th><th scope="col">取舍</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Ruler-SI</th><td data-label="时间与源码">12-24 首个公开 commit <code>7a3788f</code>。12-27 16:53:04 UTC 提交 arXiv v1。12-29 固定 <code>301963f</code>。代码、门模型权重、离线回放公开。未见许可证、tag 或 Release，也未查到更早的同题论文。<a href="#s1">[1]</a> <a href="#s2">[2]</a></td><td data-label="取舍">入选。统计先例清楚，能对照代码重放，验证层可独立讨论。</td></tr>
+      <tr><th scope="row">Spatial-RSI</th><td data-label="时间与源码">12-25 08:02 UTC 首个公开 commit。同日 22:14 UTC 初投。官方代码含 SimSpace、工作流与经验存储。<a href="#s5">[5]</a></td><td data-label="取舍">几何真值与真实验证双关卡值得单独学。它专注空间推理，本课优先通用验证。</td></tr>
+      <tr><th scope="row">RHE</th><td data-label="时间与源码">12-20 初投。官方预印本可读。课程归档记录未发现官方实现。<a href="#s6">[6]</a></td><td data-label="取舍">工作流改动前先抽象行为准则，远端已有整课。</td></tr>
+      <tr><th scope="row">CoEvo-RSI</th><td data-label="时间与源码">12-04 的长程模型—Harness 协同论文是 arXiv:2612.06756。已有本地筛选表记的是 10-18 的另一篇同名论文 arXiv:2610.25078。本轮未找到 12 月论文官方实现。<a href="#s7">[7]</a></td><td data-label="取舍">按 arXiv ID 核重。它研究轨迹应分给哪个部件更新，本课聚焦评测候选要花多少预算。</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="card" id="loop">
+  <h2>2. 把验证器放进改进闭环</h2>
+  <p class="lead">优化器决定试什么，评测器只负责得分，Ruler-SI 决定证据收集到哪一步结束。</p>
+  <figure>
+    <div class="trio">
+      <svg viewBox="0 0 330 152" role="img" aria-label="提出候选并指定父代和验证题">
+        <rect class="node" x="1" y="1" width="328" height="150" rx="14"/>
+        <circle class="accent" cx="25" cy="26" r="6"/>
+        <text x="43" y="33">① 优化器提议</text>
+        <text class="secondary" x="23" y="63">旧版本 + 可见失败轨迹</text>
+        <path class="arrow" d="M24 73v22m-5 -6 5 6 5 -6"/>
+        <text x="23" y="119">候选、父代、验证题序</text>
+        <text class="secondary" x="23" y="139">送去配对评测</text>
+      </svg>
+      <svg viewBox="0 0 330 152" role="img" aria-label="评测器输出逐题分数，Ruler-SI 返回决策和预算">
+        <rect class="node" x="1" y="1" width="328" height="150" rx="14"/>
+        <circle class="teal" cx="25" cy="26" r="6"/>
+        <text x="43" y="33">② 配对评测与停止判断</text>
+        <text class="secondary" x="23" y="63">同题各跑一版 → 逐题分差</text>
+        <path class="arrow" d="M24 73v22m-5 -6 5 6 5 -6"/>
+        <text x="23" y="119">续测，或返回录取／拒绝</text>
+        <text class="secondary" x="23" y="139">结算本轮额度，缓存可复用分数</text>
+      </svg>
+      <svg viewBox="0 0 330 152" role="img" aria-label="用决策更新优化器，结束后统一对初始版选版">
+        <rect class="node" x="1" y="1" width="328" height="150" rx="14"/>
+        <circle class="violet" cx="25" cy="26" r="6"/>
+        <text x="43" y="33">③ 反馈与最终选版</text>
+        <text class="secondary" x="23" y="63">还有轮次 → 用反馈继续提议</text>
+        <path class="arrow" d="M24 73v22m-5 -6 5 6 5 -6"/>
+        <text x="23" y="119">搜索结束 → 统一对 H₀ 排名</text>
+        <text class="secondary" x="23" y="139">选完再打开独立留出集</text>
+      </svg>
+    </div>
+    <figcaption>搜索阶段的比较对象可随版本变化。最终选版的比较对象始终是初始 Harness H₀。</figcaption>
+  </figure>
+  <p>Harness 是围绕模型的运行方式，包含提示词、工具、技能和控制流。外层优化器维护版本并提议改动，任务 Agent 加载指定版本做题，固定评测器读取产物并返回分数。候选和参考在同一题上的差写为 <strong>dᵢ = 候选分 − 参考分</strong>，题目难易的共同影响往往会被抵消。验证器内部维护比较的分差、搜索级噪声估计、已支付缓存、共享余额与候选分数。正式评测的留出题不进入这些状态。<a href="#s1">[1]</a> <a href="#s2">[2]</a></p>
+
+  <h3>检查顺序决定当前要不要继续测</h3>
+  <p>用截至第 <em>j</em> 题的分差均值 d̄ 和样本标准差 s 算标准误 SE = s/√j。归一化分差 z = d̄/SE。相同均值下，分差波动越小、已测题越多，证据通常越强。搜索前 3 次比较各取开头 10 题，先对各自分差去均值，再合池估计 σ̂。第三次后冻结。δ = 1.96σ̂/√N，其中 N 是搜索题池大小。δ 只用于预判改动是否值得再测，录取由宿主的评分规则决定。论文图 2 的八次 H₀ 重跑用于噪声分析与 RRSI 对照。<a href="#s1">[1]</a> <a href="#s2">[2]</a></p>
+  <div class="duo">
+    <div class="callout">
+      <h3>默认 · 每 10 题检查一次</h3>
+      <ol>
+        <li>从第 30 题开始，如果 <span class="formula">d̄ + c<sub>β</sub> × SE &lt; δ</span>，即便给当前均值留出乐观余量也够不到目标，提前拒绝。c<sub>β</sub> 按上限与检查时间预先模拟校准，考虑反复看分。</li>
+        <li>否则，带 L1 正则的逻辑回归读取 15 个特征，如 z、已测比例、剩余题数、分差方向。预测跑满后翻转概率 ≤ 0.05946 时，立即沿用当前宿主判定。因此可以早收，也可以早拒。</li>
+        <li>其他情况再测一块。默认的原生规则 <code>gt</code> 要求配对总分差严格为正，<code>ge</code> 允许持平。</li>
+      </ol>
+    </div>
+    <div class="callout">
+      <h3>兜底 · 预算上限与退回基线</h3>
+      <ul>
+        <li>到上限 J 时直接用原生规则，即使 J 不是 10 的整数倍。</li>
+        <li>方差为零时跳过提前拒绝，门模型给 z 置 0 并用正分母避开除零。剩余可支付题数为 0 时，代码返回 <code>WHY_NO_BUDGET</code>。最多只够 1 题时，当前 live 入口会触发首块估计的输入校验。</li>
+        <li>最终排名无合格候选时返回 H₀。源码未自动要求最终下界大于 0。评估执行异常如何恢复由宿主处理。</li>
+      </ul>
+    </div>
+  </div>
+  <p>门模型学的是“当前决定与跑满决定是否一致”。论文再按跑满的分差大小加权，借共形风险控制（CRC）挑阈值。论文的保证针对校准与未来搜索满足所需条件时的 <strong>期望加权损失</strong>，约 0.05946 是门模型预测翻转概率的停止阈值。新任务分布、不同评测器和会随阈值改变上限的账本都需要另验证。<a href="#s1">[1]</a> <a href="#s8">[8]</a></p>
+</section>
+
+<section class="card" id="walk">
+  <h2>3. 走完一轮表格 Agent 改进</h2>
+  <p class="lead">先淘汰一个退步版本，再录取两个版本。第三次比较靠前两次省下的额度发现第 53 个任务的差异。</p>
+  <figure>
+    <svg viewBox="0 0 440 251" role="img" aria-labelledby="ledger-title ledger-description">
+      <title id="ledger-title">三次比较的已用题数和上限</title>
+      <desc id="ledger-description">候选 W 对 H0，使用40题上限50。H1 对 H0，使用30题上限60。H2 对 H1，使用55题上限55。</desc>
+      <text class="secondary" x="9" y="24">实际测题</text>
+      <rect class="teal" x="83" y="12" width="18" height="13" rx="3"/>
+      <text class="secondary" x="117" y="24">本次上限</text>
+      <rect class="node" x="191" y="12" width="18" height="13" rx="3"/>
+      <text class="secondary" x="317" y="24">实测 / 上限</text>
+      <path class="guide" d="M108 43v151 M198 43v151 M288 43v151 M378 43v151"/>
+      <text x="9" y="74">W / H₀</text>
+      <rect class="node" x="108" y="55" width="225" height="22" rx="7"/>
+      <rect class="red" x="108" y="55" width="180" height="22" rx="7"/>
+      <text class="secondary" x="402" y="72" text-anchor="middle">40/50</text>
+      <text x="9" y="126">H₁ / H₀</text>
+      <rect class="node" x="108" y="107" width="270" height="22" rx="7"/>
+      <rect class="teal" x="108" y="107" width="135" height="22" rx="7"/>
+      <text class="secondary" x="402" y="124" text-anchor="middle">30/60</text>
+      <text x="9" y="178">H₂ / H₁</text>
+      <rect class="accent" x="108" y="159" width="247.5" height="22" rx="7"/>
+      <text class="secondary" x="402" y="176" text-anchor="middle">55/55</text>
+      <text class="secondary" x="108" y="215" text-anchor="middle">0</text>
+      <text class="secondary" x="198" y="215" text-anchor="middle">20</text>
+      <text class="secondary" x="288" y="215" text-anchor="middle">40</text>
+      <text class="secondary" x="378" y="215" text-anchor="middle">60 题</text>
+      <text class="secondary" x="9" y="244">共享余额（执行次数）：0 → 10 → 30 → 0</text>
+    </svg>
+    <figcaption>横轴是配对后的题数。余额按实际新增的“版本 × 任务”执行次数结算，两个单位在第三次比较会分开。</figcaption>
+  </figure>
+
+  <p><strong>案例是虚构的，停止路径已本地复跑。</strong> 想象一个把销售 CSV 转成按币种汇总表的 Agent。用户给文件和汇总需求，任务 Agent 交表，独立评分器对照金额、行数和币种字段，完全正确记 1。下述回放用确定性的按题分数模拟评分器，无模型请求。每个候选有 50 次原生评测额度，题序固定为 0 到 149，前 50 题是常规验证题，后续可作延伸验证。H₀ 每 10 题过 5 题，其分数已在搜索前测得并缓存。</p>
+  <div class="callout">
+    <p><strong>第 53 题拿到的文件。</strong> 第 1 行 <code>currency;amount</code>，第 2 行 <code>EUR;1.234,50</code>，第 3 行 <code>EUR;-34,50</code>。用户要 <code>{"currency":"EUR","total":"1200.00","rows":2}</code> 这种结构，正确数值只给评分器。这条教学轨迹设定 H₁ 的列映射找对了列，但小数转换失败。H₂ 按数据配置去千位分隔、替换小数逗号，再做十进制求和。候选是这条通用规则对应的 Harness 文件版本，任务输出是带数值的 JSON。</p>
+  </div>
+
+  <ol>
+    <li><strong>提出 W。</strong> 优化器看到 H₀ 的列名识别失败，尝试仅凭第一行猜表头的提示词改动。父代 H₀，余额 0，最多测 50 题。虚构评分给 W 每 10 题过 4 题。首块估计 σ̂ ≈ 0.738，δ ≈ 0.118。到第 30 题，乐观上界 0.132 仍高于 δ，门模型预测翻转 6.74%，高于 5.95%，继续。第 40 题上界约 0.100，低于 δ，先判退。实际新增 40 次执行，余额变 10。优化器继续用 H₀。</li>
+    <li><strong>提出 H₁。</strong> 从 H₀ 重新出发，改为读取明确的列映射。预算允许 50 + 10 = 60 题。模拟分数前 30 题每 10 题过 8 题，H₀ 只过 15/30，H₁ 过 24/30。第 30 题门模型预测翻转 1.51%，低于阈值。使用原生规则 <code>gt</code> 接收 H₁。新增 30 次，余额变 30。H₁ 成为下轮参考，已测的 30 项保存在缓存。</li>
+    <li><strong>用 H₁ 提出 H₂。</strong> 优化器根据一条独立可见轨迹，新增小数分隔符规范化。前 30 题 H₁ 分数直接复用，只需付 H₂ 的 30 次。后续两个版本都没有分数，每题付 2 次。可用 80 次，故最多测 <strong>30 + (80 − 30)/2 = 55 题</strong>。前 50 题两版全相同，方差为零，跳过提前拒绝，门模型也不给停。题 ID 52（第 53 题）出现 H₂=1、H₁=0。第 55 题触发上限兜底，分差总和 +1，录取 H₂。新增 55 次 H₂ 评测与 25 次 H₁ 补测，余额清零。</li>
+    <li><strong>选版，然后检查留出。</strong> 搜索结束后，选版器用各版本缓存的题与 H₀ 配对，按 <span class="formula">LCB = 配对均值 − 1.96 × 标准误</span> 排名。W 提前拒绝失去资格。补测后，H₁ 与 H₂ 都有 55 个对 H₀ 配对，LCB 分别为 +11.71 和 +14.14 个百分点，选 H₂。若再打开虚构的 5 个留出评分，H₀ 为 <code>[1,0,1,0,1]</code>，H₂ 为 <code>[1,1,1,0,1]</code>，得 3/5 和 4/5。留出结果由外层评测记录，课程代码用断言确保具体顺序和录取结果。</li>
+  </ol>
+  <p>三次共测了 <strong>125 个任务配对</strong>，含 150 次新增候选/参考执行，另有前置 H₀ 测量。教学样例把节省的额度全部回用，呈现预算如何转移。实际部署中，单次评测的 token、费用和耗时都可能不同。<a href="#s2">[2]</a></p>
+
+  <details open>
+    <summary>用官方公开接口复跑这条轨迹</summary>
+    <p class="small">教学脚本原创，接口来自 <code>ruler_si/session.py</code> 与 <code>ruler_si/selection.py</code>，上游提交 <code>301963fdada00a07155ab1ef7992be8e3448a328</code>。在该提交的仓库根目录、NumPy 已安装时运行。<a href="#s2">[2]</a></p>
+    <pre><code id="lesson-code">from ruler_si.session import RulerSISearch
+
+tasks = list(range(150))
+baseline = {t: int(t % 2 == 0) for t in tasks}
+search = RulerSISearch(len(tasks), baseline)
+
+def grade(version, t):
+    if version == "W":
+        return int(t % 10 &lt; 4)
+    if version == "H1":
+        return int(t % 10 &lt; 8 and t != 52)
+    if version == "H2":
+        return int(t % 10 &lt; 8)
+    raise ValueError(version)
+
+parent = None
+observed = []
+for candidate in ("W", "H1", "H2"):
+    result = search.compare(candidate, parent, tasks, 50, grade)
+    observed.append((result.accept, result.used, result.why))
+    print(candidate, parent, result, search.account.balance)
+    if result.accept:
+        parent = candidate
+
+assert observed == [(False, 40, 2), (True, 30, 5), (True, 55, 3)]
+assert search.select() == "H2"
+for version, (bound, count) in search.selector.bounds().items():
+    print(version, count, round(100 * bound, 2))
+
+held_out = {"H0": [1, 0, 1, 0, 1], "H2": [1, 1, 1, 0, 1]}
+print({v: sum(s) / len(s) for v, s in held_out.items()})</code></pre>
+  </details>
+  <p class="foot">公开代码的边界：搜索期父代由宿主解释 <code>accept</code>。最终候选池则只踢出提前拒绝的版本。跑满后被原生规则拒绝的版本仍可进最终排序。此时它可能输给近期父代，却优于 H₀。门模型的 <code>prov_accept</code> 输入按 &gt;0 构造，即使外层采用 <code>ge</code>。接入需同时核对门特征和外层同分策略。<a href="#s2">[2]</a></p>
+</section>
+
+<section class="card" id="evidence">
+  <h2>4. 三种实验各证明什么</h2>
+  <p class="lead">在线搜索回答能否省评测，固定候选回答最终挑谁，决策回放回答每一轮判得如何。</p>
+  <figure>
+    <svg viewBox="0 0 440 232" role="img" aria-labelledby="cost-title cost-desc">
+      <title id="cost-title">相对原生验证的评测 token</title>
+      <desc id="cost-desc">原生验证为 100%。Ruler-SI 在线搜索平均用 65%。在固定轨迹的决策回放使用 55.2%。两组属于不同实验。</desc>
+      <text x="14" y="27">相对原验证的评测 token</text>
+      <text class="secondary" x="14" y="48">每组原生验证各归一为 100%</text>
+      <text x="14" y="86">在线搜索</text>
+      <rect class="node" x="132" y="67" width="245" height="24" rx="7"/>
+      <rect class="teal" x="132" y="67" width="159.25" height="24" rx="7"/>
+      <text class="secondary" x="385" y="85">65%</text>
+      <text x="14" y="135">记录回放</text>
+      <rect class="node" x="132" y="116" width="245" height="24" rx="7"/>
+      <rect class="accent" x="132" y="116" width="135.24" height="24" rx="7"/>
+      <text class="secondary" x="385" y="134">55.2%</text>
+      <path class="guide" d="M132 154h245 M132 154v8 M254.5 154v8 M377 154v8"/>
+      <text class="secondary" x="132" y="182" text-anchor="middle">0%</text>
+      <text class="secondary" x="254.5" y="182" text-anchor="middle">50%</text>
+      <text class="secondary" x="377" y="182" text-anchor="middle">100%</text>
+      <text class="secondary" x="14" y="215">在线见论文表 1。回放为本课复算，见论文表 2。</text>
+    </svg>
+  </figure>
+  <table class="responsive">
+    <thead><tr><th scope="col">实验</th><th scope="col">控制与条件</th><th scope="col">结果</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">端到端搜索</th><td data-label="条件">四个优化器 Meta-Harness、HarnessFix、TextGrad、SkillOpt。四个任务集 HotpotQA、HoVer、BFCL、WebShop。两个底座 Qwen3-14B、GPT-6 Luna。每个设置与验证规则做两次独立搜索，最终版本在未见题上跑 3 个种子。不同规则可生成不同候选。</td><td data-label="结果">报告平均候选评测 token 为原生 0.65×，各组合节省 6%–64%。Qwen3-14B 的留出涨分从 +5.54±0.5 到 +5.96±0.6，GPT-6 Luna 从 +6.77±1.5 到 +7.79±0.5（相对 H₀，单位百分点，± 为两次搜索标准差）。</td></tr>
+      <tr><th scope="row">固定候选选版</th><td data-label="条件">共用原生搜索产出的候选，各规则选好后才用未见题评分。</td><td data-label="结果">同任务量下，比每个候选测同样题数的方法平均高 0.52 个百分点（§4.3，附录表 7）。</td></tr>
+      <tr><th scope="row">逐决定回放</th><td data-label="条件">911 个候选比较来自 79 次已记录搜索，每次重排 200 种题序。规则只见可评测题，保留题衡量决定的收益与风险。</td><td data-label="结果">以原生 0.55× 的评测 token，捕获经验参照收益约 89%，同预算固定采样为 68%，统计门为 28%–57%。相较原生，召回 87.1% → 82.3%，显著坏候选的错误录取率 8.3% → 6.2%。</td></tr>
+    </tbody>
+  </table>
+  <p>留出集规模依次为 HotpotQA 1,000、HoVer 1,000、BFCL 248、WebShop 500。收益捕获率以保留任务上估出来的经验参照为分母，回答“好改动抓住了多少、坏改动抵消了多少”，可以超过 100%。35% 的分母只包括候选评测的底座 token，排除了初版 H₀ 的评测。候选生成、整套系统的耗时和账单另计。<a href="#s1">[1]</a></p>
+  <p><strong>本地证据。</strong> 固定代码 <code>301963f</code>，上游 24 项测试通过。README 两个离线样例分别在 40 题早收、150 题兜底拒绝。用固定数据 <code>bed9fc1</code> 回放 79 次记录，911 个候选各回放 200 种题序，79 次搜索的公开预期值全部匹配。复算原生 / Ruler-SI 收益捕获 87.2% / 88.9%，后者 token 比 0.552×。重算 CRC 得 τ = 0.0594604、修正经验风险界 0.096492。课程案例另用合成数据复跑。线上模型实验及 WorkSwarm／FlashRSI 接入未运行。<a href="#s2">[2]</a> <a href="#s3">[3]</a></p>
+  <p><strong>局限。</strong> 每个在线组合只有两次搜索，均值差难以断言普遍提分。论文仅覆盖四个任务集和两个在线底座。默认门在 Meta-Harness/HarnessFix 的 Luna 搜索训练，随后用 31 次独立 Qwen3-14B 搜索校准，两组优化器用于训练与校准，另外两组用于外推检查。HarnessFix 有保留阶段分数的比较只占 46%。题间相关、顺序偏斜或新的评分类别都可能改变停错的代价，高风险回归需要独立验证。<a href="#s1">[1]</a></p>
+</section>
+
+<section class="card" id="transfer">
+  <h2>5. 已有方法做过什么，能借哪一段</h2>
+  <p class="lead">这里的增量是验证预算随候选的不确定性流动，同时保留宿主的录取判断和统一的末轮评分基准。</p>
+  <figure>
+    <div class="duo">
+      <svg viewBox="0 0 350 148" role="img" aria-label="WorkSwarm 先筛候选，再保留全量晋升验收">
+        <rect class="node" x="1" y="1" width="348" height="146" rx="13"/>
+        <rect class="teal" x="17" y="18" width="5" height="109" rx="2"/>
+        <text x="33" y="36">WorkSwarm · 候选复评</text>
+        <text class="secondary" x="33" y="67">便宜的配对筛选 → 候选短名单</text>
+        <path class="arrow" d="M34 77v20m-5 -6 5 6 5 -6"/>
+        <text x="33" y="123">继续走全量回归与晋升</text>
+      </svg>
+      <svg viewBox="0 0 350 148" role="img" aria-label="FlashRSI 在开发集旁路比较固定前缀与自适应采样">
+        <rect class="node" x="1" y="1" width="348" height="146" rx="13"/>
+        <rect class="accent" x="17" y="18" width="5" height="109" rx="2"/>
+        <text x="33" y="36">FlashRSI · Snapshot 评测</text>
+        <text class="secondary" x="33" y="67">同一候选池 → 旁路回放三种策略</text>
+        <path class="arrow" d="M34 77v20m-5 -6 5 6 5 -6"/>
+        <text x="33" y="123">对照漏收、误收、成本</text>
+      </svg>
+    </div>
+    <figcaption>图示为接入设计推演。代码层适配与目标系统收益待验证。</figcaption>
+  </figure>
+  <p>Racing 方法在 2002 年就会逐步淘汰明显落后的配置，PACE 在 2026 年已把同题配对和可序贯停止用于 Agent 版本的录取。Meta-Harness 让候选生成器读历史候选、轨迹和分数，RRSI 已将波动用于验收。Ruler-SI 的新增内容可具体定位到 <code>OnlineSigma</code>、用满预算决策训练的小门模型、候选共享账本和以 H₀ 为基准的末轮下界排序。配对、早停、逻辑回归、CRC 和 LCB 都有先例。组合带来的评测性价比有实验支持。其递归来自宿主用新版本继续提案，验证器本身固定。<a href="#s1">[1]</a> <a href="#s4">[4]</a> <a href="#s8">[8]</a></p>
+  <table class="responsive">
+    <thead><tr><th scope="col">已有项目</th><th scope="col">实质差异</th><th scope="col">与 Ruler-SI 的关系</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Meta-Harness</th><td data-label="机制">历史候选源码、轨迹和分数进入下一轮提案，论文实验以原生验证作对照。</td><td data-label="关系">生成策略与验证预算可组合。换验证器会改变下一轮提案所依据的已采纳历史。<a href="#s4">[4]</a></td></tr>
+      <tr><th scope="row">RRSI</th><td data-label="机制">基线重跑给噪声带，另管泄漏、推理成本、修改粒度与剪枝。</td><td data-label="关系">Ruler-SI 的噪声来自候选配对，动态决定测多少。论文对照仅拿 RRSI 噪声带，不能把对照推成对整个 RRSI 的比较。<a href="#s4">[4]</a></td></tr>
+      <tr><th scope="row">AgentPilot</th><td data-label="机制">按批冻结父代与策略，用抽样验证集的配对下界加约束决定可搜索资格，再更新方向臂，C 集留到终局。</td><td data-label="关系">配对下界已有用法。Ruler-SI 将下界用于最终统一排名，把单轮的新增设计放在可变测题量。<a href="#s9">[9]</a></td></tr>
+      <tr><th scope="row">GEPA</th><td data-label="机制">轨迹反思提出提示词更新，少量任务先筛，跨任务的 Pareto 档案引导搜索。</td><td data-label="关系">Ruler-SI 用固定数据比较少量先筛与自适应采样。论文的 GEPA protocol 是被抽取的验证对照。<a href="#s4">[4]</a></td></tr>
+    </tbody>
+  </table>
+  <p><strong>WorkSwarm。</strong> 优先试在目标复评前对候选做配对筛选。同一 epoch 起点、相同输入、资产和评分 rubric，用版本不可变 ID 与 case_id 对齐 <code>eval_ref.yaml</code>。历史对应约定还应锁定模型、评测器、采样方案和参考内容。文件缺失、工具契约和旧通过 case 的回归仍由现有准入规则处理，epoch 末用完整回放决定是否晋升 best。可把固定顺序均匀打散、按风险或难度预先分层，避免第一批碰巧只有简单题。<a href="#s9">[9]</a></p>
+  <p><strong>FlashRSI。</strong> Arbor 先按 train 门槛筛选，再用完整 dev 的严格提分更新 trunk。先在这个验证接口做旁路回放，比较原生全量 dev、等成本固定题数和自适应采样。记录 <code>snapshot_id</code>、父代和评测身份、已用配对题数、为什么停、缓存命中、实际 token／耗时、旧通过回归及独立留出差。只对评分完整的历史配对做回放，独立留出集保留在候选冻结之后。若要部署门模型，可按每种任务族重做校准，再对预算变化、误拒与关键回归做复核。以上仅为设计映射。<a href="#s9">[9]</a></p>
+</section>
+
+<section class="card" id="quiz">
+  <h2>自测</h2>
+  <details><summary>1. 前 20 题候选领先 2 分，翻转概率预测为 4%。可以接受吗？</summary><p>若尚未到预算上限，显然无其他业务门，在默认 5.95% 阈值下可用原生规则早收。30 题下限限制的是乐观余量判退，门模型在第 10、20 题也会检查。</p></details>
+  <details><summary>2. 第 55 题已到上限，候选总分与父代持平。下一轮和最终选版各会怎样？</summary><p>默认 <code>gt</code> 下，本轮不录取，宿主可继续从父代提案。触顶拒绝不会把候选从末轮名单清掉，末轮会看它相对 H₀ 的下界。</p></details>
+  <details><summary>3. 35% 省 token 能作 WorkSwarm 的预算承诺吗？</summary><p>该数字定义在论文的候选评测 token 上。WorkSwarm 的评测器、任务题量和强制全量回归都会改变可节省空间，需要在自己的成对记录上测量。</p></details>
+  <h3>小结与下一课</h3>
+  <p>先把“这一版比当前参考好多少”变成同题、可审计的分差，再决定要不要多测、余额怎么结算、结束时拿哪个版本。下一课可挑一份冻结的历史候选池，手算 PACE 与 Ruler-SI 在高噪声近胜样本上的不同决定，再比较固定成本下的漏收和误收。</p>
+</section>
+
+<section class="card" id="sources">
+  <h2>来源与核对入口</h2>
+  <ol>
+    <li id="s1">Ziming Li 等。<a href="https://arxiv.org/abs/2612.43788v1">论文 v1、提交历史</a> · <a href="https://arxiv.org/pdf/2612.43788v1">PDF（§2–4，附录 B、C、F）</a> · <a href="https://zmli6.github.io/project/ruler-si/">作者项目页</a>。</li>
+    <li id="s2">官方实现。<a href="https://github.com/zmli6/ruler-si/commit/7a3788f7bea5079732201d6364c29c37a8c1c7bb">首个公开提交</a> · <a href="https://github.com/zmli6/ruler-si/tree/301963fdada00a07155ab1ef7992be8e3448a328">本课固定提交（README、测试、校准与回放）</a> · <a href="https://github.com/zmli6/ruler-si/blob/301963fdada00a07155ab1ef7992be8e3448a328/ruler_si/session.py">入口与缓存</a> · <a href="https://github.com/zmli6/ruler-si/blob/301963fdada00a07155ab1ef7992be8e3448a328/ruler_si/rule.py">停止规则</a> · <a href="https://github.com/zmli6/ruler-si/blob/301963fdada00a07155ab1ef7992be8e3448a328/ruler_si/selection.py">最终选版</a>。</li>
+    <li id="s3"><a href="https://huggingface.co/datasets/zmli/ruler-si/tree/bed9fc14b6a4f3f1fc5808a44b3f4e2b251e068b/data">作者回放与校准数据（固定 revision）</a>。</li>
+    <li id="s4"><a href="https://arxiv.org/abs/2603.28052">Meta-Harness 原论文</a> · <a href="https://arxiv.org/abs/2609.24972">RRSI 原论文</a> · <a href="https://arxiv.org/abs/2507.19457">GEPA 原论文</a>。</li>
+    <li id="s5"><a href="https://arxiv.org/abs/2612.42406v1">Spatial-RSI v1</a> · <a href="https://github.com/EllenYiGe/Spatial-RSI/commit/afa4eeab48d9c49503a1a872437afb4ca314ff14">初始代码提交</a> · <a href="https://arxiv.org/abs/2606.13673v1">较早的空间 Agent SpatialClaw v1</a>。</li>
+    <li id="s6"><a href="https://arxiv.org/abs/2612.33053v1">RHE v1</a> · <a href="https://github.com/lindada11/rsi-/blob/47136d057d1f29493eb501893940e873847c8b8f/RHE/RHE-Harness-Evolution.html">归档的已有课程</a>。</li>
+    <li id="s7">CoEvo-RSI 同名工作。<a href="https://arxiv.org/abs/2612.06756v1">12-04 的长程协同论文</a> · <a href="https://arxiv.org/abs/2610.25078v1">10-18 的模型匹配论文</a>。</li>
+    <li id="s8">统计先例与对照。<a href="https://gpbib.cs.ucl.ac.uk/gecco2002/AAAA223.pdf">F-Race（GECCO 2002）</a> · <a href="https://arxiv.org/abs/2606.08106">PACE 原论文</a> · <a href="https://arxiv.org/abs/2208.02814">Conformal Risk Control</a>。</li>
+    <li id="s9">本地调研归档。<a href="https://github.com/lindada11/rsi-/tree/47136d057d1f29493eb501893940e873847c8b8f/WorkSwarm">WorkSwarm 报告</a> · <a href="https://github.com/lindada11/rsi-/tree/47136d057d1f29493eb501893940e873847c8b8f/FlashRSI">FlashRSI 报告</a> · <a href="https://github.com/lindada11/rsi-/tree/47136d057d1f29493eb501893940e873847c8b8f/AgentPilot">AgentPilot 报告</a> · <a href="https://github.com/RUC-NLPIR/FlashRSI">FlashRSI 官方代码</a>。</li>
+  </ol>
+</section>
+</main>
+</body>
+</html>
