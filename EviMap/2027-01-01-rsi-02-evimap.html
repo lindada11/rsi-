@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>EviMap：一次答对，算修复吗？｜RSI 第 2 课</title>
+<style>
+:root {color-scheme:light dark; --ink:#142531;--soft:#485963;--paper:#f1f5f5;--panel:#fff;--stroke:#cbd7d8;--primary:#17675a;--secondary:#3f5ca8;--third:#8c4a28;--fourth:#6d4c88;--callout:#ecf5f2}
+@media(prefers-color-scheme:dark) {:root {--ink:#e8f2f1;--soft:#b9cbcc;--paper:#152125;--panel:#1d2b31;--stroke:#455a60;--primary:#8ddcca;--secondary:#b3c8ff;--third:#efb391;--fourth:#d9b8f0;--callout:#253c3c}}
+* {box-sizing:border-box}
+html {scroll-behavior:smooth}
+body {margin:0;background:var(--background,var(--paper));color:var(--foreground,var(--ink));font:16px/1.66 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+.layout {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:12px;max-width:1100px;margin-inline:auto}
+.card {min-width:0;padding:clamp(17px,4vw,40px);border:1px solid var(--border,var(--stroke));border-radius:var(--radius,16px);background:var(--card,var(--panel))}
+.hero {border-top:5px solid var(--chart-1,var(--primary))}
+h1,h2,h3,p,ul,ol,figure,blockquote {margin:0}
+h1 {font-size:clamp(34px,6vw,62px);line-height:1.13;letter-spacing:-.04em;max-width:18ch;margin-block:13px 17px}
+h1 span {display:inline-block}
+h2 {font-size:clamp(24px,3.7vw,37px);line-height:1.25;letter-spacing:-.025em;margin-bottom:12px}
+h3 {font-size:1.13rem;margin-block:17px 7px}
+ul,ol {padding-left:1.4em}
+li+li,p+p,details+details {margin-top:8px}
+p,li {max-width:82ch}
+.lead {font-size:clamp(17px,2.3vw,23px);font-weight:650;max-width:43ch}
+.meta,.caption,figcaption {color:var(--muted-foreground,var(--soft));font-size:.91rem}
+.meta {font-weight:650;letter-spacing:.035em}
+.goals {margin-top:22px;padding-top:13px;border-top:1px solid var(--border,var(--stroke))}
+.goals h2 {font-size:1.1rem;margin-bottom:5px}
+.split {display:grid;gap:16px;align-items:center}
+.result-grid {display:grid;gap:10px;margin-top:12px}
+nav {display:flex;gap:7px 16px;flex-wrap:wrap;padding:1px 4px}
+a {color:var(--chart-2,var(--secondary));text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible {outline:2px solid var(--chart-2,var(--secondary));outline-offset:4px}
+figure {margin:15px 0 12px}
+figure svg {display:block;width:100%;height:auto}
+.flow,.chain,.chart {max-width:540px}
+svg .box {fill:var(--card,var(--panel));stroke-width:1.25}
+svg .box-0 {stroke:var(--chart-1,var(--primary))}
+svg .box-1 {stroke:var(--chart-2,var(--secondary))}
+svg .box-2 {stroke:var(--chart-3,var(--third))}
+svg .box-3 {stroke:var(--chart-4,var(--fourth))}
+svg text {font-family:system-ui,-apple-system,"PingFang SC",sans-serif;fill:var(--foreground,var(--ink))}
+.node-title {font-weight:730;font-size:17px}
+.node-sub {font-size:13.5px;fill:var(--muted-foreground,var(--soft))}
+.arrow {fill:none;stroke:var(--muted-foreground,var(--soft));stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.bar-0,.bar-1 {fill:var(--chart-1,var(--primary))}
+.bar-2,.bar-3 {fill:var(--chart-2,var(--secondary))}
+.gridlines {fill:none;stroke:var(--border,var(--stroke));stroke-width:1;stroke-dasharray:2 4}
+.chart-label,.chart-value {font-size:14px;font-weight:670}
+.table-wrap {margin-top:13px;overflow-x:auto}
+table {border-collapse:collapse;width:100%;font-size:.92rem;line-height:1.45}
+th,td {text-align:left;padding:8px 7px;border-bottom:1px solid var(--border,var(--stroke));vertical-align:top}
+th {font-weight:750}
+td.num {font-variant-numeric:tabular-nums}
+code {font:.88em ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.trace,.formula {background:var(--muted,var(--callout));padding:16px;border-radius:var(--radius,12px);margin-block:12px}
+.trace p,.formula p {max-width:none}
+.trace strong {color:var(--chart-1,var(--primary))}
+.formula code {font-size:.98em}
+.rail {border-left:3px solid var(--chart-3,var(--third));padding-left:13px;margin-top:14px}
+details {border:1px solid var(--border,var(--stroke));border-radius:var(--radius,12px);padding:10px 14px}
+summary {cursor:pointer;font-weight:700}
+details p {margin:8px 0 2px}
+section[id] {scroll-margin-top:12px}
+@media(min-width:700px) {.layout {padding:16px;gap:17px}.split {grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);gap:28px}.result-grid {grid-template-columns:1fr 1fr}}
+@media(max-width:420px) {.layout {padding:8px;gap:10px}th,td {padding:6px 4px}table {font-size:.83rem;line-height:1.4}}
+@media(prefers-reduced-motion:reduce) {html {scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main class="layout">
+<header class="card hero">
+  <div class="split">
+    <div>
+      <p class="meta">RSI 前沿 · 第 2 课 / 持续更新 · 2027-01-01</p>
+      <h1>EviMap<br><span>一次答对，</span><span>算修复吗？</span></h1>
+      <p class="lead">一处补丁可以值得保留，但你仍需另算它到底修好了哪些题。</p>
+      <p class="caption" style="margin-top:12px">论文于 2026-12-30 UTC 提交，列入 12-31 arXiv 新公告。更早的项目材料可追溯到 12-14。<a href="#sources">版本记录</a></p>
+    </div>
+    <figure><svg class="flow" role="img" aria-label="EviMap 一轮的状态流" viewBox="0 0 360 338"><title>EviMap 一轮的状态流</title><rect class="box box-0" x="10" y="5" width="340" height="47" rx="10"/><text class="node-title" x="22" y="24">01  历史估计</text><text class="node-sub" x="22" y="42">E 集运行 → 逐题历史与预期</text><path d="M180 51v17m-4 -4 4 4 4 -4" class="arrow"/><rect class="box box-1" x="10" y="73" width="340" height="47" rx="10"/><text class="node-title" x="22" y="92">02  对照提案</text><text class="node-sub" x="22" y="110">同题成功 / 失败 → 三个候选</text><path d="M180 119v17m-4 -4 4 4 4 -4" class="arrow"/><rect class="box box-2" x="10" y="141" width="340" height="47" rx="10"/><text class="node-title" x="22" y="160">03  两轮筛选</text><text class="node-sub" x="22" y="178">整体收益与逐题信用同时记录</text><path d="M180 187v17m-4 -4 4 4 4 -4" class="arrow"/><rect class="box box-3" x="10" y="209" width="340" height="47" rx="10"/><text class="node-title" x="22" y="228">04  独立选版</text><text class="node-sub" x="22" y="246">V 集复查 → 留当前版或推进</text><path d="M180 255v17m-4 -4 4 4 4 -4" class="arrow"/><rect class="box box-0" x="10" y="277" width="340" height="47" rx="10"/><text class="node-title" x="22" y="296">05  回写与测试</text><text class="node-sub" x="22" y="314">接着迭代，结束后锁定测试版</text></svg><figcaption>模型和评测协议固定。外层程序更新版本、证据和决策，提案模型改 Harness。</figcaption></figure>
+  </div>
+  <div class="goals"><h2>学完能做三件事</h2><ol><li>从多代运行记录算同题历史基线。</li><li>手算同一补丁的整体收益和逐题修复信用。</li><li>用独立选版集验证，以及识别证据会在哪些条件下失效。</li></ol></div>
+</header>
+<nav aria-label="本课目录"><a href="#history">历史</a><a href="#propose">提案</a><a href="#screen">筛选</a><a href="#gate">采纳</a><a href="#feedback">回写</a><a href="#results">实验</a><a href="#transfer">落地</a><a href="#quiz">自测</a><a href="#sources">来源</a></nav>
+
+<section class="card" id="history">
+  <h2>1　先知道原版通常能答对多少</h2>
+  <p>一次失败无法刻画一题的难度。优化器先用逐题历史估计原版预期，再看新补丁超过了多少。</p>
+  <figure><svg class="chain" role="img" aria-label="逐题预期的生成" viewBox="0 0 360 83"><title>逐题预期的生成</title><rect class="box box-0" x="3" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="57.5" y="38">固定语料</text><text text-anchor="middle" class="node-sub" x="57.5" y="58">父版先跑</text><path d="M106 42h14m-4 -4 4 4 -4 4" class="arrow"/><rect class="box box-1" x="125" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="179.5" y="38">拼接历史</text><text text-anchor="middle" class="node-sub" x="179.5" y="58">按同题计数</text><path d="M228 42h14m-4 -4 4 4 -4 4" class="arrow"/><rect class="box box-2" x="247" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="301.5" y="38">估计预期</text><text text-anchor="middle" class="node-sub" x="301.5" y="58">p 与三分组</text></svg><figcaption>初始版先在证据集 E 和选版集 V 各评一次。以后每轮先让当前版在 E 再跑一遍。</figcaption></figure>
+  <p>证据图由程序从运行日志重建。逐题记录关联版本、通过值和轨迹。逐编辑记录改过的组件、目标故障、评分、确认与未确认的翻转。统计窗口保留当前版和最多两代祖先，纳入全量评估与定向复跑。原样采纳的补丁只把第二次筛选结果计入估计，第一次结果可作轨迹证据，因为它参与了选赢家。</p>
+  <div class="trace"><p><strong>贯穿案例 · 教学构造</strong></p><p>离线财报 Agent 要回答“2022 年已审计经营现金流，单位百万元”。模拟语料把 148（已审计）和 163（预测）放在相邻表。固定模型、语料和判题器。E 有 A–H 八道教学题，V 另有十道题，test 封存。</p><p>当前版 <code>h2</code> 本轮 A、B 都失败。B 还有一个祖先成功，合并历史是 <code>1,0</code>，<code>p=.5</code>。由于本版只有失败轨迹，定向复跑 B 得到成功。进入筛选时，B 的有效观测成为 <code>1,0,1</code>，<code>p=.625</code>。</p></div>
+  <div class="formula"><p><code>p = (k + 0.5) / (n + 1)</code></p><p><code>k</code> 是通过次数，<code>n</code> 是有效次数。四次都失败时 <code>p=0.1</code>。历史全过、全败和混合分别标记稳定通过、稳定失败和不稳定。这些标签描述观测，有限样本仍可能漏掉真实的翻转。</p></div>
+  <div class="table-wrap"><table><thead><tr><th scope="col">E 题</th><th scope="col">通过 / 有效</th><th scope="col">当前版初跑</th><th scope="col">历史 p</th><th scope="col">分组</th></tr></thead><tbody>
+    <tr><th scope="row">A</th><td>2/4</td><td>0</td><td>.500</td><td>不稳定</td></tr>
+    <tr><th scope="row">B</th><td>2/3</td><td>0</td><td>.625</td><td>不稳定</td></tr>
+    <tr><th scope="row">C</th><td>3/4</td><td>1</td><td>.700</td><td>不稳定</td></tr>
+    <tr><th scope="row">D、E、F 各</th><td>4/4</td><td>1</td><td>.900</td><td>稳定通过</td></tr>
+    <tr><th scope="row">G、H 各</th><td>0/4</td><td>0</td><td>.100</td><td>稳定失败</td></tr>
+  </tbody></table></div>
+  <p class="caption">计数规则和窗口见<a href="https://arxiv.org/html/2612.48915v1#S3.SS1">论文 §3.1</a>、<a href="https://github.com/EviMap/EviMap/blob/7ce12395a216fe863c8a87e07a9f91167bd4b960/verse/evolution/evimap.py#L392">固定代码</a>。</p>
+</section>
+
+<section class="card" id="propose">
+  <h2>2　用同题的好坏轨迹选改动</h2>
+  <p>同一道题的成功与失败能把排查范围缩小。第一处工具调用分歧是可测试的线索，后续还要用运行结果检验它。</p>
+  <figure><svg class="chain" role="img" aria-label="对照轨迹产生补丁" viewBox="0 0 360 83"><title>对照轨迹产生补丁</title><rect class="box box-0" x="3" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="57.5" y="38">成功和失败</text><text text-anchor="middle" class="node-sub" x="57.5" y="58">同题轨迹</text><path d="M106 42h14m-4 -4 4 4 -4 4" class="arrow"/><rect class="box box-1" x="125" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="179.5" y="38">找首处分歧</text><text text-anchor="middle" class="node-sub" x="179.5" y="58">工具调用</text><path d="M228 42h14m-4 -4 4 4 -4 4" class="arrow"/><rect class="box box-2" x="247" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="301.5" y="38">三路提案</text><text text-anchor="middle" class="node-sub" x="301.5" y="58">一案定向</text></svg><figcaption>在不稳定题中优先选接近五五开的任务。默认最多补跑 20 道，最多展示 3 对；跨版本兜底会标注来源。</figcaption></figure>
+  <p>先配当前版的成功 / 失败轨迹。缺一侧时尝试定向复跑；仍缺时，兜底尝试从直接父版补齐一侧。两份轨迹第一个不一样的工具调用将被标记。三路提案共享基础指令、当前 Harness 和证据图。第三路用最新失败类型分组，按 <code>Σ(1−p)</code> 估失分，再从这一类最少被尝试的两个组件里选一个。某编辑只要声明针对该故障或有确认修复，就计为对应组件的一次尝试。</p>
+  <div class="trace"><p><strong>A 的首处分歧 · 教学片段</strong></p><p>两条轨迹都调用 <code>read_index()</code>。失败轨迹接着调用 <code>search("2022 经营现金流")</code>，取到预测值 163；成功轨迹调用 <code>search("2022 已审计 经营现金流")</code>，读到已审计值 148。第三案收到“错答预计 <code>.5+.375+.9=1.775</code>，高于无答 <code>.9</code>、超时 <code>.3</code>；在 Markdown 组或系统提示 hook 中选择一个尚少尝试的入口”。</p><p>输出三份候选：① 工具 hook 校验年份与审计状态，② 规范表格单位换算，③ 在 <code>workflow.md</code> 增加提交前来源复核。它们独立从 <code>h2</code> 出发，输出文件路径和替换内容，也可提出预计修哪几题。预期修复仍是提案者假设。</p></div>
+  <p class="caption">证据图填入 proposer 历史槽，第三路另附定向指令。执行器的任务 system prompt 由当前 Harness 组装。见<a href="https://arxiv.org/html/2612.48915v1#A6">论文附录 F</a>和<a href="https://github.com/EviMap/EviMap/blob/7ce12395a216fe863c8a87e07a9f91167bd4b960/verse/evolution/driver.py#L1640-L1763">注入代码</a>。</p>
+</section>
+
+<section class="card" id="screen">
+  <h2>3　同一批题跑两次，分两本账</h2>
+  <p>新增通过够多时，补丁可以进入下一关，即使其中几道题的“修复”仍未确认。</p>
+  <figure><svg class="chain" role="img" aria-label="筛选、复跑和记账" viewBox="0 0 360 83"><title>筛选、复跑和记账</title><rect class="box box-0" x="3" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="57.5" y="38">共享题集</text><text text-anchor="middle" class="node-sub" x="57.5" y="58">三个候选</text><path d="M106 42h14m-4 -4 4 4 -4 4" class="arrow"/><rect class="box box-1" x="125" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="179.5" y="38">只复跑领先</text><text text-anchor="middle" class="node-sub" x="179.5" y="58">同题、同 p</text><path d="M228 42h14m-4 -4 4 4 -4 4" class="arrow"/><rect class="box box-2" x="247" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="301.5" y="38">两种输出</text><text text-anchor="middle" class="node-sub" x="301.5" y="58">收益 / 信用</text></svg><figcaption>默认抽 24 道，三组名额分别为不稳定 10、稳定通过 8、稳定失败 6。组内不足按该顺序用未选题补齐。</figcaption></figure>
+  <p>先过滤应用失败、已判无效的同一变更和超限编辑。各候选跑同一组 E 题。计算 <code>Gᵣ=Σ(观察到的通过值−p)</code>，重试后缺失的结果不参与该和式。同题且完整时，扣掉的预期相同，首轮排行等价于排通过题数；平局先选打破稳定通过更少的版本，再比提案顺序。</p>
+  <div class="trace"><p><strong>第一次筛选</strong>　八题预期通过数 <code>4.725</code>。三案答对 <code>6 / 5 / 4</code>，收益 <code>+1.275 / +.275 / −.725</code>，只复跑第 1 案。复跑同题、沿用同一组 p，再答对 6 道。</p><p><strong>第二次筛选</strong>　要求 <code>G₂&gt;0</code> 且 <code>(G₁+G₂)/2 ≥ σ/2</code>，其中 <code>σ²=Σp(1−p)</code>。本例 <code>1.275 ≥ √1.144375/2 ≈ .535</code>。如果首轮无正收益，或领先者复跑失败，本轮保留父版，次名不递补。</p></div>
+  <div class="table-wrap"><table><thead><tr><th scope="col">E 题</th><th scope="col">候选两跑</th><th scope="col">收益贡献，两跑各自计算</th><th scope="col">逐题信用</th></tr></thead><tbody>
+    <tr><th scope="row">A</th><td>1, 1</td><td>+.5，+.5</td><td>历史有过，未确认</td></tr>
+    <tr><th scope="row">B</th><td>1, 1</td><td>+.375，+.375</td><td>历史有过，未确认</td></tr>
+    <tr><th scope="row">C</th><td>0, 1</td><td>−.7，+.3</td><td>回退未复现</td></tr>
+    <tr><th scope="row">D、E 各</th><td>1, 1</td><td>+.1，+.1</td><td>保持通过</td></tr>
+    <tr><th scope="row">F</th><td>0, 0</td><td>−.9，−.9</td><td>确认回退</td></tr>
+    <tr><th scope="row">G</th><td>1, 1</td><td>+.9，+.9</td><td>确认修复</td></tr>
+    <tr><th scope="row">H</th><td>1, 0</td><td>+.9，−.1</td><td>修复未复现</td></tr>
+  </tbody></table></div>
+  <p class="rail">筛选信用还要求至少两个历史结果，并且全部与当前父版初跑一致。G、F 符合这个条件且候选皆两次反转。信用计算可在候选最终落选时保留。阈值是启发式，历史版本混合及相关运行都会影响判断。</p>
+</section>
+
+<section class="card" id="gate">
+  <h2>4　在独立选版集上复核翻转</h2>
+  <p>筛选证明候选值得进一步评测，随后由独立的 V 集决定当前轮是否推进。</p>
+  <figure><svg class="chain" role="img" aria-label="独立选版集的检查" viewBox="0 0 360 83"><title>独立选版集的检查</title><rect class="box box-0" x="3" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="57.5" y="38">新旧各一列</text><text text-anchor="middle" class="node-sub" x="57.5" y="58">有效交集</text><path d="M106 42h14m-4 -4 4 4 -4 4" class="arrow"/><rect class="box box-1" x="125" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="179.5" y="38">只复跑翻转</text><text text-anchor="middle" class="node-sub" x="179.5" y="58">更正观测</text><path d="M228 42h14m-4 -4 4 4 -4 4" class="arrow"/><rect class="box box-2" x="247" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="301.5" y="38">容忍门</text><text text-anchor="middle" class="node-sub" x="301.5" y="58">更新父版</text></svg><figcaption>实现先做提交前探烟。修复尝试是兜底，失败则恢复父版；探烟通过只代表有可运行候选。</figcaption></figure>
+  <p>候选测完整 V。父、新版共有有效结果须至少占 80%。只对结果反转的题作候选复测，复测重复同向翻转才保留变化；矛盾或缺失则恢复父版观测。记历史最好门控分和通过题数，首个过到门控的候选建立参考，初始 Harness 的分数不建立该参考。此后只有同时落后超过 3 个百分点、通过题数差至少 3，才由容忍门拒绝并恢复本轮父版。</p>
+  <div class="trace"><p><strong>V01–V10 · 另外十题</strong>　父版 <code>h2</code> 通过 V01–V07；候选失去 V07，新增 V08 和 V09，初跑是 8/10。三道变题复跑得到 <code>V07=1、V08=1、V09=0</code>，因此只保留 V08 的翻转。修正后仍为 8/10，通过集合已变。</p><p><strong>状态更新</strong>　历史最佳 <code>h1=9/10</code>，当前 <code>h2=7/10</code> 是此前在容忍范围内保留的版本。候选只比历史最佳少一题，采纳为 <code>h3</code>。若同一轮只有 7/10 道有双方有效观测，就停在覆盖率门；若修正后仅 6/10，则因两项退步条件同时满足而还原 <code>h2</code>。</p></div>
+  <p class="caption">可运行版本、门控参考、最终选中版本是三项分别维护的状态。<a href="https://github.com/EviMap/EviMap/blob/7ce12395a216fe863c8a87e07a9f91167bd4b960/verse/evolution/gates.py#L98-L140">门控实现</a></p>
+</section>
+
+<section class="card" id="feedback">
+  <h2>5　把实测交给下一轮，再封存选版</h2>
+  <p>证据图的责任是持续纠正优化器记忆。迭代用当前父版，最终产物由 V 的独立复评选出。</p>
+  <figure><svg class="chain" role="img" aria-label="证据回写、最终选版和测试" viewBox="0 0 360 83"><title>证据回写、最终选版和测试</title><rect class="box box-0" x="3" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="57.5" y="38">更新证据图</text><text text-anchor="middle" class="node-sub" x="57.5" y="58">下一轮读取</text><path d="M106 42h14m-4 -4 4 4 -4 4" class="arrow"/><rect class="box box-1" x="125" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="179.5" y="38">前两版复评</text><text text-anchor="middle" class="node-sub" x="179.5" y="58">仍在 V 上</text><path d="M228 42h14m-4 -4 4 4 -4 4" class="arrow"/><rect class="box box-2" x="247" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="301.5" y="38">锁定版本</text><text text-anchor="middle" class="node-sub" x="301.5" y="58">测试集评估</text></svg><figcaption>筛选记录、版本谱系、门控结果和定向复跑分别落盘。下一轮重建证据图并渲染提案上下文。</figcaption></figure>
+  <p>下一轮让 <code>h3</code> 重跑 E，用该版首次全量 E 与父版最近一次 E 对比；定向复跑后仍同向的翻转更新确认账本。未复现的翻转留为未确认。这个后续阶段与筛选式 (9) 的历史一致性规则各自记账，课程不把两种确认混为一种证据。</p>
+  <div class="trace"><p><strong>回写一条状态</strong>　设 <code>h3</code> 首次全量 E 中仍重现 G 的新增通过，F 首跑失败、定向复跑却通过。G 保持确认修复，F 由确认回退改为未确认。下一轮看到的是执行器验证后的记忆。</p><p><strong>收尾</strong>　将初始版和可用的已保留版按 V 通过数排，剔除 hook 出错超过半数的版本。前两名重跑 V，比较记录值与复评的均值；同分偏向较晚版。例中 <code>h1:(9+7)/2=8</code>，<code>h3:(8+9)/2=8.5</code>，留出 test 才打开给 <code>h3</code>。只有一个合格版本时直接选；某版复评失败则沿用其原记录。</p></div>
+  <p class="rail">复核代码时注意：固定提交的 <code>run.sh</code> 默认 <code>EVAL_ROUND=-1</code>，评的是最后完成轮的工作区快照。若按论文让前沿选版后的版本测试，用 <code>verse.evolution.eval</code> 且省略 <code>--round</code>，显式设置 <code>--repeats 3</code>。<a href="https://github.com/EviMap/EviMap/blob/7ce12395a216fe863c8a87e07a9f91167bd4b960/verse/evolution/eval.py#L109-L142">入口分支</a></p>
+</section>
+
+<section class="card" id="results">
+  <h2>论文实测：两套问答优势更明显</h2>
+  <p>OfficeQA 和 BrowseComp-Plus 的测试均值提升清楚。AppWorld 的难题提升有限，常规任务还低于直接用初版。</p>
+  <figure><svg class="chart" role="img" aria-label="EviMap 相对论文内 Meta-Harness 的四项测试均值差距，依次为 6.3、8.6、1.2、0.3 个百分点" viewBox="0 0 360 204"><title>相对 Meta-Harness 的测试均值差距，单位为百分点</title><path d="M145 12v164m90 -164v164m90 -164v164" class="gridlines"/><text class="chart-label" x="4" y="38">OfficeQA</text><rect class="bar bar-0" x="145" y="24" width="113.40" height="18" rx="4"/><text class="chart-value" x="264.40" y="38">+6.3</text><text class="chart-label" x="4" y="79">BrowseComp-Plus</text><rect class="bar bar-1" x="145" y="65" width="154.80" height="18" rx="4"/><text class="chart-value" x="305.80" y="79">+8.6</text><text class="chart-label" x="4" y="120">AppWorld 难题</text><rect class="bar bar-2" x="145" y="106" width="21.60" height="18" rx="4"/><text class="chart-value" x="172.60" y="120">+1.2</text><text class="chart-label" x="4" y="161">AppWorld 常规</text><rect class="bar bar-3" x="145" y="147" width="5.40" height="18" rx="4"/><text class="chart-value" x="156.40" y="161">+0.3</text><text class="node-sub" x="145" y="195">0</text><text class="node-sub" x="228" y="195">5</text><text class="node-sub" x="313" y="195">10 pp</text></svg><figcaption>上图对比均为论文内 VERSE 的 Meta-Harness。正差不等于胜过不搜索，详见下表。</figcaption></figure>
+  <p>所有优化器从同一 Harness 起步，固定 Qwen3.8-27B thinking 执行器，Qwen3.8-Flash-Next（FP8）另会话负责提案。Meta-Harness、Edit ledger、EviMap 最多 12 轮、每轮最多 3 案。每法 3 次独立搜索，每个选中版本测 3 遍；下表的 ± 是三次搜索均值之间的样本标准差。AFlow、GEPA、Reflexion 为 VERSE 中的适配。AFlow/GEPA 以 EviMap 平均执行次数设预算，最后一轮可超出。</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">测试集</th><th scope="col">不搜索</th><th scope="col">Meta-Harness</th><th scope="col">EviMap</th><th scope="col">E / V / Test 题数</th></tr></thead><tbody>
+    <tr><th scope="row">OfficeQA</th><td>54.9%</td><td>58.5 ± 2.4%</td><td>64.8 ± 0.5%</td><td>49 / 98 / 99</td></tr>
+    <tr><th scope="row">BrowseComp-Plus</th><td>22.0%</td><td>33.1 ± 2.3%</td><td>41.7 ± 3.9%</td><td>50 / 150 / 200</td></tr>
+    <tr><th scope="row">AppWorld Challenge</th><td>85.8%</td><td>87.5 ± 0.9%</td><td>88.7 ± 1.6%</td><td>48 / 99 / 270</td></tr>
+    <tr><th scope="row">AppWorld Normal</th><td>96.2%</td><td>93.6 ± 3.2%</td><td>93.9 ± 1.8%</td><td>— / — / 168</td></tr>
+  </tbody></table></div>
+  <div class="result-grid">
+    <div class="trace"><p><strong>控制实验</strong></p><p>评测规则相同，仅改提案器输入：OfficeQA 日记 62.6%，证据图加定向引导 64.8%。主试验差 6.3 pp 包含两套评测策略的变化；仅给 Meta-Harness 加容忍门已从 58.5% 到 61.5%。</p></div>
+    <div class="trace"><p><strong>复测疑似修复</strong></p><p>OfficeQA 已保留编辑里选出 63 个“原错、改后对”的编辑–题目对，原版和新版各补跑 6 次。23 个历史全败对中，原版仍平均通过 31.9%，新版 50.0%，严格获胜 12/23。另 40 个混合对为 51.7% 对 64.2%，严格胜 18/40。</p></div>
+  </div>
+  <p>真实案例：OfficeQA 第二次搜索第 6 轮，题 0195 旧历史有 5/9 通过，平滑后 <code>p=.55</code>。候选两跑都通过，每跑贡献约 +.45，筛选账本仍不给确认修复。该轮五个初看改对的题，只有两个在复跑持续答对；补丁仍通过筛选。</p>
+  <p class="rail">三次搜索和单一执行模型限定外推。AppWorld 只在 Challenge 上搜索，所有优化器在 Normal 均低于 No Search。BrowseComp-Plus 的 Edit ledger 均值 39.6%，与 EviMap 的三次搜索范围重叠。OfficeQA 上固定评测的实验没有拆分配对轨迹和第三提案引导的独立贡献。平均执行次数也有升有降：OfficeQA EviMap 2,935 对 Meta-Harness 2,662，BrowseComp-Plus 为 3,123 对 3,497。</p>
+  <p class="caption">作者数据来自<a href="https://arxiv.org/html/2612.48915v1#S4">论文 §4–5</a>及附录 B、D、E。本课运行了教学数字的函数级核对，论文基准依赖外部任务环境与模型服务。</p>
+</section>
+
+<section class="card" id="transfer">
+  <h2>已有方案能做什么，EviMap 多做了什么</h2>
+  <p>设计增量集中在一个接口：同题多次执行结果同时进入评测和下一轮提案，先分别回答“值不值得留”和“到底修了哪题”。</p>
+  <figure><svg class="chain" role="img" aria-label="工作流里接入只读证据层" viewBox="0 0 360 83"><title>工作流里接入只读证据层</title><rect class="box box-0" x="3" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="57.5" y="38">冻结快照</text><text text-anchor="middle" class="node-sub" x="57.5" y="58">WorkSwarm</text><path d="M106 42h14m-4 -4 4 4 -4 4" class="arrow"/><rect class="box box-1" x="125" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="179.5" y="38">配对重跑</text><text text-anchor="middle" class="node-sub" x="179.5" y="58">FlashRSI</text><path d="M228 42h14m-4 -4 4 4 -4 4" class="arrow"/><rect class="box box-2" x="247" y="9" width="109" height="65" rx="10"/><text text-anchor="middle" class="node-title" x="301.5" y="38">记回放证据</text><text text-anchor="middle" class="node-sub" x="301.5" y="58">优化器读</text></svg><figcaption>WorkSwarm / FlashRSI 接法为课程建议，尚无实测效果。</figcaption></figure>
+  <div class="table-wrap"><table><thead><tr><th scope="col">已有方法</th><th scope="col">原本解决的问题</th><th scope="col">EviMap 的增量</th></tr></thead><tbody>
+    <tr><th scope="row">Meta-Harness / RRSI</th><td>读历史候选源码、分数与轨迹①，或记编辑、表现与成本②。</td><td>逐题成功倾向、复测后信用和组件覆盖进同一张证据图。论文内 Edit ledger 是适配且省略 RRSI 的 critic 和预算调度。</td></tr>
+    <tr><th scope="row">Ruler-SI</th><td>按候选与参考的配对结果及噪声校准，动态决定给多少验证题。</td><td>固定同一筛选题复跑领先者，把逐题测量回注给下一轮提案。两者没有同协议正面对照。</td></tr>
+    <tr><th scope="row">RHE</th><td>从失败提炼可检查的目标行为准则，再制订实现。</td><td>突出历次成功/失败和翻转是否复现，首处工具分歧服务于定位，规约抽象不是此方法重点。</td></tr>
+  </tbody></table></div>
+  <h3>先给现有日志加一次可回放对照</h3>
+  <p>WorkSwarm 已有 candidate/best refs、规范化轨迹和独立评分。FlashRSI 已有 Snapshot 及 Arbor 的 train/dev/test 程序门。可从只读记录层开始：把 <code>snapshot_id、parent_id、task_id、attempt_id、model、grader_rev、env_rev、valid、pass、trace_ref</code> 与现有 run 对齐，先保留原有采纳规则，独立测标记是否可复现。</p>
+  <div class="trace"><p><strong>已有观察</strong>　FlashRSI 归档中 WorkSwarm 一次 <code>586f7a75 → d123ead2</code> 变更在 train 新增通过 7 / 回退 0，在 test 新增 3 / 回退 2；一些翻转涉及超时。换任务分布和同题重跑是两种检验。</p><p><strong>建议的对照</strong>　冻结版本、任务、预算及评分器。在开发侧先对父/候选同题多跑，将环境失败与任务失败分别登记。固定评测门，仅对比 Worker 读原日记与读带复测证据的图。记录有效运行覆盖、每个确认翻转的再次复现率、rollout 成本和封存测试分。</p></div>
+  <p class="caption">① <a href="https://arxiv.org/abs/2603.28052">Meta-Harness</a>　② <a href="https://github.com/lindada11/rsi-/tree/main/RRSI">RRSI 调研</a>　<a href="https://arxiv.org/abs/2612.43788v1">Ruler-SI</a>　<a href="https://arxiv.org/abs/2612.33053v1">RHE</a>　<a href="https://github.com/lindada11/rsi-/tree/main/FlashRSI">FlashRSI 归档</a></p>
+</section>
+
+<section class="card" id="quiz">
+  <h2>三道自测</h2>
+  <p style="margin-bottom:12px">先做判断，再展开答案。</p>
+  <details><summary>1. 原版四跑一过，候选两跑皆过。收益和逐题信用怎么算？</summary><p><code>p=.3</code>，每次通过贡献 <code>+.7</code>。历史混合，筛选阶段记未确认。</p></details>
+  <details><summary>2. 首轮大幅领先，复跑略为负值，但两跑均值超过门槛。进 V 吗？</summary><p>不会。<code>G₂</code> 必须严格为正。保留父版及已获得的逐题证据。</p></details>
+  <details><summary>3. V 的覆盖合格，候选复查后 8/10，历史最佳 9/10。能保留吗？最后一定测它吗？</summary><p>可以为下一轮保留。最终要按 V 的记录排名及前两版复评选择，测试集只评最终版本。</p></details>
+  <h3>小结</h3><p>先估计旧版能力，再区分补丁整体收益与逐题翻转。用独立选版集决定当前留谁，用后续证据修订先前的判断。</p>
+  <h3>下一课</h3><p>怎样诊断证据窗口已经过时？给同一题的当前版多跑几次，对比只看当前版和混入祖先时如何估计，并观察换题型后判断怎样变化。</p>
+</section>
+
+<section class="card" id="sources">
+  <h2>来源与选题核重</h2>
+  <ul>
+    <li>Yan Zhan 等，EviMap。arXiv v1 2026-12-30 17:25:50 UTC，2026-12-31 01:25:50 北京时间。arXiv cs.AI 把它列入 12-31 新公告。截至 2027-01-01 只有 v1，未找到更早同题论文。<a href="https://arxiv.org/abs/2612.48915v1">版本记录</a> · <a href="https://arxiv.org/list/cs.AI/new#2612.48915">公告条目</a> · <a href="https://arxiv.org/html/2612.48915v1">正文和附录</a></li>
+    <li>官方 GitHub 的 PublicEvent 为 12-14 15:12:37 UTC，同日早期提交已有 <code>evimap.py</code>，README 的论文 ID 是占位符；12-30 的前公告提交仍是占位符。当前可克隆实现基于 VERSE，固定 <code>7ce1239</code>（12-31 04:47:23 UTC，MIT，无标签与 Releases）。Hugging Face 演化产物 12-14 已有提交，固定 <code>44adf7d</code>（CC BY 4.0），包含九次演化的 Harness，基准数据与模型需另取。<a href="https://api.github.com/repos/EviMap/EviMap/events">活动</a> · <a href="https://github.com/EviMap/EviMap/tree/67fbe038a83dc7aa8ad94cd614e100aedfee787c">旧代码</a> · <a href="https://github.com/EviMap/EviMap/tree/7ce12395a216fe863c8a87e07a9f91167bd4b960">固定代码</a> · <a href="https://huggingface.co/datasets/YanZhanPKU/EviMap-Harnesses/tree/44adf7d17e76a44e6d59bcda00e4d3eda8e1ba4c">固定产物</a></li>
+    <li>按近期 Agent/Harness RSI、候选全名和 arXiv ID 检索并核重。检索了本地 RSI 项目索引与报告、本地 RSI 课程及课程仓库 389 个跟踪路径与 Markdown/HTML 正文；检索时未命中 EviMap。Ruler-SI 与 RHE 已收录。同期 eSPIRIT 面向实体实验经验迁移；12-20 的 RAS 重在实验规划和建模，12-09 的 HarnessWorld 重在预测编辑。EviMap 的当期论文与可查实现对本系列的“如何验证并积累 Harness 改动”衔接最直接。<a href="https://arxiv.org/abs/2612.48797">eSPIRIT</a> · <a href="https://arxiv.org/abs/2612.33746">RAS</a> · <a href="https://arxiv.org/abs/2612.15249">HarnessWorld</a> · <a href="https://github.com/lindada11/rsi-">存档目录</a></li>
+  </ul>
+</section>
+</main>
+</body>
+</html>
